@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>CT Brachy QA</title>
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self' blob: data: https://avxvecsvjzuiicupxrgm.supabase.co wss://avxvecsvjzuiicupxrgm.supabase.co; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-touch.png">
+<link rel="manifest" href="app.webmanifest">
+<meta name="apple-mobile-web-app-title" content="加速器 QA">
+<meta name="theme-color" content="#1f3a5f">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:#eef1f4;font-family:"DFKai-SB","標楷體","KaiTi","BiauKai","Times New Roman",serif;color:#000;font-size:10pt}
+.sec{display:none}
+.sec.on{display:block}
+.page{background:#fff;width:186mm;min-height:262mm;margin:12px auto;padding:8mm 6mm 6mm 6mm;position:relative}
+.hdr{font-family:"Times New Roman",serif;font-size:10pt;height:6mm;line-height:6mm}
+.ttl{font-weight:bold;font-size:14pt;white-space:nowrap;height:9mm;line-height:9mm}
+.mline,.mline2{font-size:9.5pt;white-space:nowrap;height:6.2mm;line-height:6.2mm}
+table{border-collapse:collapse;width:100%;table-layout:fixed}
+td,th{border:1px solid #000;padding:0.8mm 1.4mm;vertical-align:middle;font-size:9pt;line-height:4.7mm;font-weight:normal;overflow:visible;text-align:left}
+th{text-align:center}
+.cn{text-align:left}
+.ln{display:block;white-space:nowrap;height:4.8mm;line-height:4.8mm}
+.rl .ln{height:5.2mm;line-height:5.2mm}
+.gry{background:#e6e6e6}
+#bmonthly input.n,#bmonthly input.bl,#bmonthly input.f.n{width:16mm}
+#bmonthly .sub input{width:100%}
+sup.ex{font-size:8.5pt;line-height:0}
+sup.ex input,#bmonthly sup.ex input.n{font-size:8.5pt;width:12mm;height:3.8mm;line-height:3.8mm;padding-top:0;vertical-align:baseline}
+.dz input.s{width:7.2mm;font-size:8.5pt;padding-left:0;padding-right:0}
+.dz .sl{margin:0 0.5mm}
+.fblock{background:#ffe97a;padding:2mm 3mm;position:relative}
+.fblock .note{position:absolute;left:3mm;top:2mm;white-space:nowrap}
+.fblock textarea{text-indent:5.8em}
+#bmonthly .fblock textarea,#bannual .fblock textarea{text-indent:6.2em}
+.tw{position:relative}
+.rules{position:absolute;left:0;right:0;top:0;pointer-events:none}
+.rules div{border-bottom:1px solid rgba(0,0,0,.4);box-sizing:border-box}
+.fblock textarea{display:block;overflow:hidden;background:transparent;width:100%;text-align:left;font:inherit;border:none;height:auto;resize:none;line-height:1.55;font-size:12pt}
+.fblock .note{font-size:12pt;line-height:1.55;height:auto}
+.note{font-size:9.5pt;line-height:4.6mm;white-space:nowrap}
+.ft{position:absolute;font-size:8pt;line-height:3.6mm;white-space:nowrap}
+input,textarea{font:inherit;color:#000;border:none;background:transparent;margin:0;padding:0 1px;outline:none;text-align:center;height:4.4mm;line-height:4.4mm;vertical-align:baseline;border-bottom:0.6pt solid #000;box-sizing:border-box;display:inline-block;width:9mm}
+input.n{width:13mm}
+input.w{width:19mm}
+input.m{width:33mm}
+input.t{width:40mm;text-align:left}
+input.s{width:10mm}
+input.f{background:#ffe97a}
+input.bl{background:#bfe0ff}
+textarea{text-align:left;resize:none;width:100%;height:auto}
+.cb{cursor:pointer;font-family:"Segoe UI Symbol","Arial Unicode MS",sans-serif;font-size:10pt;user-select:none;padding:0 1px}
+.nm{font-size:9pt;line-height:4.6mm}
+.sub{width:100%;border-collapse:collapse;table-layout:fixed}
+.sub td{border:1px solid #000;font-size:8.5pt;text-align:center;padding:0 2px;line-height:4.4mm;height:5mm}
+.sub input{width:100%;font-size:8.5pt}
+#btnPen.on{background:#ffe97a;border-color:#ffe97a;font-weight:bold}
+#fmtbar{display:none;position:absolute;z-index:20;background:#fff;border:1px solid #556;border-radius:4px;padding:3px;font-family:sans-serif;font-size:13px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+#fmtbar button{font-size:13px;padding:2px 7px;margin:0 1px;border:1px solid #99a;background:#f4f6f9;border-radius:3px;cursor:pointer}
+#fmtbar span{display:inline-block;width:1px;height:16px;background:#bbb;margin:0 4px;vertical-align:middle}
+body.editing input.f,body.editing input.bl,body.editing textarea.f{outline:1px dashed #667}
+.helper{width:186mm;margin:12px auto 0;padding:8px 12px;background:#eaf1fb;border:1px dashed #8aa;font-family:sans-serif;font-size:12.5px;line-height:30px;color:#223}
+.helper input[type=checkbox]{all:revert;vertical-align:middle;margin:0 3px}
+.helper button{font-size:12.5px;padding:2px 9px;border:1px solid #8aa;background:#fff;border-radius:3px;cursor:pointer}
+.helper .hm{color:#667;font-size:11.5px}
+.helper.drag{background:#d6e8ff;border-color:#36c}
+input.ay{background:#ffe97a;width:30mm}
+.page.att{padding:8mm 0 6mm;text-align:center}
+.att img.atpdf{display:block;width:100%;margin:0 0 4mm}
+.att img.atimg{display:block;width:100%}
+.att .atcap{font-size:12pt;text-align:left;padding:0 6mm 3mm;height:9mm;line-height:6mm}
+#bmonthly:not(.hasatt) > .page{page-break-after:auto}
+#logdlg{position:fixed;inset:0;background:rgba(20,30,50,.45);z-index:40;font-family:sans-serif;font-size:13px}
+#logdlg .lbox{background:#fff;width:min(620px,94vw);max-height:88vh;margin:5vh auto;border-radius:6px;display:flex;flex-direction:column;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+#logdlg .lhead{padding:10px 14px;border-bottom:1px solid #ccd;display:flex;gap:10px;align-items:center}
+#logdlg .lhead b{font-size:15px}#logdlg .lhead span{flex:1;color:#667;font-size:12px}
+#logdlg button{font-size:13px;padding:3px 10px;border:1px solid #99a;background:#f4f6f9;border-radius:3px;cursor:pointer}
+#llist{overflow:auto;padding:8px 14px;flex:1;min-height:120px}
+#llist .le{border-bottom:1px solid #e3e6ee;padding:6px 0}
+#llist .le.src{background:#e3f0ff;padding:6px 8px;border-radius:4px;border-bottom:none;margin:3px 0}
+#llist .lm{color:#667;font-size:11.5px}#llist .lt{white-space:pre-wrap;word-break:break-all}
+#llist .lx{float:right;border:none!important;background:none!important;color:#a33;cursor:pointer}
+#llist .un{color:#c60}
+#llist .le.pin{background:#fff6cc;padding:6px 8px;border-radius:4px;border-bottom:none;margin:3px 0}
+#llist .lp{margin-right:8px}
+#rmenu{display:none;position:absolute;z-index:35;background:#fff;border:1px solid #556;border-radius:4px;box-shadow:0 3px 10px rgba(0,0,0,.3);font-family:sans-serif;font-size:14px;padding:3px 0}
+#rmenu .ri{padding:5px 14px;cursor:pointer;white-space:nowrap}#rmenu .ri:hover{background:#dbe8ff}
+#rmenu .re{border-top:1px solid #ccd;color:#456;font-size:12.5px;margin-top:3px;padding-top:6px}
+#rdlg{position:fixed;inset:0;background:rgba(20,30,50,.45);z-index:45;font-family:sans-serif;font-size:13px}
+#rdlg .rbox{background:#fff;width:min(380px,92vw);margin:12vh auto;border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+#rdlg .lhead{padding:10px 14px;border-bottom:1px solid #ccd}#rdlg textarea{font:inherit;border:1px solid #99a;background:#fff;height:150px;width:100%;padding:6px;text-align:left;display:block}
+#rdlg .lform{padding:10px 14px;border-top:1px solid #ccd;display:flex;gap:8px}#rdlg button{font-size:13px;padding:3px 14px;border:1px solid #99a;background:#f4f6f9;border-radius:3px;cursor:pointer}
+#savehint{display:none;position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:50;background:#fff7c2;border:2px solid #c90;border-radius:6px;padding:10px 16px;font-family:sans-serif;font-size:14px;white-space:pre-wrap;box-shadow:0 4px 16px rgba(0,0,0,.35);max-width:90vw}
+#logdlg .lform{padding:10px 14px;border-top:1px solid #ccd;display:flex;flex-direction:column;gap:6px}
+#logdlg .lform input,#logdlg .lform textarea{font:inherit;border:1px solid #99a;background:#fff;height:auto;padding:4px 6px;text-align:left;display:block;width:100%}
+#logdlg .lform textarea{height:64px;resize:vertical}
+#logdlg .lnote{padding:0 14px 10px;color:#667;font-size:11.5px}
+@media print{.nop,#logdlg,#rdlg,#rmenu{display:none!important}
+ .fblock textarea{border-bottom:0!important}
+ .rules div{border-bottom:0.6pt solid #000!important}
+ .page.att{padding:10mm 10mm 0 10mm!important}}
+@media print{#fmtbar{display:none!important} body.editing input.f,body.editing input.bl,body.editing textarea.f,input,textarea{outline:none!important}}
+#bannual table td,#bannual table th{height:34mm;font-size:14pt;vertical-align:middle;padding:0 4mm;line-height:7.6mm}
+#bannual table th{height:14mm}
+#bannual table td.cn{text-align:center}
+#bannual table input.t{display:inline-block;width:36mm;font-size:inherit;vertical-align:middle}
+@media print{
+  body{background:#fff;padding:0!important}
+ #form[hidden]{display:block!important}
+ .sec{display:none}
+ .sec.on{display:block}
+ .page{margin:0;width:210mm;height:297mm;padding:10mm 14mm 8mm 14mm;page-break-after:always;overflow:hidden}
+ .page:last-child{page-break-after:auto}
+ input,textarea{background:transparent!important;border-bottom:0.6pt solid #000}
+ td.gry,.gry{background:transparent!important}
+ .fblock{background:transparent!important;padding:0}
+ .fblock .note{left:0;top:0}
+ .cb{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+
+/* ---- CT 月保 放大版 ---- */
+#monthly .ttl{text-align:center;font-size:16pt;height:10mm;line-height:10mm}
+#monthly .hdr{font-size:12pt}
+#monthly .mline,#monthly .mline2{font-size:12pt;height:7.4mm;line-height:7.4mm}
+#monthly table td,#monthly table th{font-size:11pt;line-height:5.4mm;padding:0.9mm 1mm}
+#monthly .ln{height:5.4mm;line-height:5.4mm}
+#monthly .rl .ln{height:5.4mm;line-height:5.4mm}
+#monthly input{height:5.5mm;line-height:5.5mm;font-size:inherit}
+#monthly input.n{width:14mm}
+#monthly input.s{width:9.5mm}
+#monthly .note{font-size:12pt}
+#monthly #m_avg,#monthly #m_U,#monthly #m_N{display:inline-block;min-width:14mm;text-align:center;border-bottom:0.6pt solid #000;height:5.5mm;line-height:5.5mm;vertical-align:baseline}
+#monthly .sub td{border:none;border-left:1px solid #000;font-size:11pt;text-align:center;padding:0 2px;line-height:5.8mm;height:7mm}
+#monthly .sub tr:first-child td{border-left:none;border-bottom:1px solid #000;text-align:center}
+#monthly .sub tr:nth-child(2) td{border-bottom:1px solid #000}
+#monthly .sub tr:nth-child(2) td:first-child,#monthly .sub tr:nth-child(n+3) td:first-child{border-left:none}
+#monthly .sub input{font-size:inherit;height:5.5mm;line-height:5.5mm}
+
+/* ---- CT 年保 放大版 ---- */
+#annual table.bigt td,#annual table.bigt th{font-size:11pt;line-height:5.6mm;padding:1.1mm 1mm}
+#annual table.bigt .ln{height:5.6mm;line-height:5.6mm}
+#annual table.bigt input{height:5.5mm;line-height:5.5mm;font-size:inherit}
+#annual table.bigt input.n{width:14mm}
+#annual table.bigt input.s{width:9.5mm}
+#annual table.bigt input.w{width:19mm}
+#annual table.bigt .dz input.s{width:7.2mm;padding-left:0;padding-right:0}
+#annual table.bigt td.cn{white-space:nowrap}
+#annual table.bigt td[colspan="4"]{white-space:nowrap}
+
+.ul{display:inline-block;min-width:14mm;text-align:center;border-bottom:0.6pt solid #000;height:5.2mm;line-height:5.2mm;vertical-align:baseline}
+#annual table.bigt td.ctr{text-align:center}
+
+/* ---- Brachy 月保 放大版 ---- */
+#bmonthly .page .mline,#bmonthly .page .mline2{font-size:14pt;height:8.6mm;line-height:8.6mm}
+#bmonthly .page .note{font-size:14pt}
+#bmonthly .page table td,#bmonthly .page table th{font-size:13pt;line-height:6.8mm;padding:2.2mm 1.4mm}
+#bmonthly .page table input.n,#bmonthly .page table input.f.n{width:13mm}
+#bmonthly .page table th{padding:1.6mm}
+#bmonthly .page .ln{height:7mm;line-height:7mm}
+#bmonthly .page table span[style*="height:3mm"]{height:4.5mm!important}
+#bmonthly .page input{height:6.4mm;line-height:6.4mm;font-size:inherit}
+#bmonthly .page sup.ex input{font-size:9pt;height:4.2mm;line-height:4.2mm}
+
+/* ---- 四份表單標題一律置中 ---- */
+#annual .ttl{font-size:16pt;height:10mm;line-height:10mm}
+#annual .ttl,#bmonthly .ttl,#bannual .ttl{text-align:center}
+#bmonthly .page .ttl,#bannual .page .ttl{font-size:15pt!important;height:10mm;line-height:10mm}
+
+input.w.dt{width:26mm}
+input[data-set="bm_mach"],input[data-set="bn_mach"]{width:40mm}
+#bmonthly .page input[data-set="bm_mach"]{width:40mm}
+.deg{font-family:Arial,"Microsoft JhengHei",sans-serif;font-size:1.15em;margin-left:0.6mm;vertical-align:baseline;line-height:1}
+#monthly .page input[data-k="mlev_v"],#monthly .page input[data-k="mlev_h"]{width:11mm}
+
+/* ---- 內容區加寬：左右各留 8mm ---- */
+#monthly .page,#annual .page,#bmonthly .page:not(.att),#bannual .page{width:210mm;padding-left:8mm;padding-right:8mm}
+#monthly .page .fblock .note,#bmonthly .page .fblock .note{font-size:12pt}
+
+/* ---- 四份表單表頭一律比照 CT 月保 ---- */
+#annual .hdr{font-size:12pt}
+#bannual .hdr,#bmonthly .page .hdr{font-size:14pt}
+#annual .mline,#annual .mline2{font-size:12pt;height:7.4mm;line-height:7.4mm;position:relative}
+#bannual .mline,#bannual .mline2,#bmonthly .page .mline,#bmonthly .page .mline2{font-size:11pt;height:7mm;line-height:7mm;position:relative}
+#annual .mline input,#annual .mline2 input{height:5.5mm;line-height:5.5mm;font-size:inherit}
+#bannual .mline input,#bannual .mline2 input,#bmonthly .page .mline input,#bmonthly .page .mline2 input{height:5.2mm;line-height:5.2mm;font-size:inherit}
+.rt{position:absolute;left:122mm;top:0;white-space:nowrap}
+.hblk{display:table;margin:0 auto}
+.hblk.bw{display:block;width:172mm}
+#bannual .note{font-size:11pt}
+#bannual input[data-set="bn_mach"]{width:40mm}
+
+/* ---- Brachy 年保：只放大字，版面位置不動 ---- */
+#bannual .page .hdr,#bannual .page .note{font-size:14pt}
+#bannual .page .ttl{font-size:16pt!important}
+#bannual .page .mline,#bannual .page .mline2{font-size:14pt;height:8.6mm;line-height:8.6mm}
+#bannual .page .mline input,#bannual .page .mline2 input,#bannual table input{height:7mm;line-height:7mm}
+#bannual .hblk.bw{width:190mm}
+#bannual .rt{left:124mm}
+#bannual .page .fblock .note,#bannual .page .fblock textarea{font-size:14pt}
+#bannual .page .hdr{height:8mm;line-height:8mm}
+#bannual .page .cb{font-size:14pt}
+
+/* ---- 字放大：註與標籤 ---- */
+#annual .note{font-size:11pt}
+#annual .fblock .note,#annual .fblock textarea{font-size:13pt}
+#monthly .fblock .note,#monthly .fblock textarea{font-size:13pt}
+
+/* ---- Brachy 月保：字放大 ---- */
+#bmonthly .page .hdr{font-size:14pt;height:8mm;line-height:8mm}
+#bmonthly .page .ttl{font-size:16pt!important}
+#bmonthly .hblk.bw{width:190mm}
+#bmonthly .rt{left:124mm}
+#bmonthly .page .cb{font-size:14pt}
+#bmonthly .page .fblock .note,#bmonthly .page .fblock textarea{font-size:14pt}
+#bmonthly .page sup.ex input{font-size:11pt;height:5mm;line-height:5mm}
+#monthly td.nm{white-space:nowrap}
+#bmonthly .page input[data-set="bm_mach"],#bannual input[data-set="bn_mach"]{width:36mm}
+#bmonthly .page .mline input.dt,#bannual .page .mline input.dt{width:32mm}
+#bmonthly .page input[data-set="binst"]{width:95mm!important}
+#bmonthly .page .mline,#bmonthly .page .mline2{font-size:14pt;height:8.6mm;line-height:8.6mm}
+#bmonthly .page .mline input,#bmonthly .page .mline2 input{height:6.4mm;line-height:6.4mm}
+#annual .mline input[data-set="abrand"]{width:16mm}
+#annual .mline input[data-set="amodel"]{width:44mm}
+#monthly .mline input[data-set="mabrand"]{width:16mm}
+#monthly .mline input[data-set="mamodel"]{width:44mm}
+
+@font-face{font-family:"DFKai-SB";src:local("DFKai-SB"),local("DFKaiShu-SB-Estd-BF"),local("標楷體"),local("BiauKai"),url(fonts/kai.ttf);font-display:swap}
+:root{color-scheme:light;--page:#eef1f4;--bg:#fff;--ink:#1a2530;--mute:#5a6673;--line:#dde2e8;--rule:#b8c2cc;--navy:#1f3a5f;--link:#1b559c;--warn:#8a4b00;--warnbg:#fff3df}
+[hidden]{display:none!important}
+.bar,.tool,#hist,#sync2,#gate,.btn{font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif}
+.bar{background:var(--navy);color:#fff;font-size:14px;display:flex;align-items:center;gap:14px;height:42px;padding:0 14px}
+.bar h1{font-size:15px;margin:0;white-space:nowrap}.bar nav{display:flex;flex:1;overflow-x:auto;scrollbar-width:none;height:100%}
+.bar nav a{flex:none;display:flex;align-items:center;color:#c9d7e6;text-decoration:none;padding:0 11px}.bar nav i{display:none}
+.bar nav a[aria-current]{color:#fff;font-weight:700;box-shadow:inset 0 -3px #fff}#sync{margin:0;color:#c9d7e6;font-size:12.5px;white-space:nowrap}
+.tool{position:sticky;top:0;z-index:10;background:var(--page);border-bottom:1px solid var(--rule);display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:7px 14px;font-size:14px;color:var(--ink)}
+.tool .grow{flex:1}.tool select{font:inherit;font-weight:700;height:32px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--ink);padding:0 6px}#ttl{font-size:16px;white-space:nowrap}
+.btn{font-size:14px;min-height:32px;padding:3px 12px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--ink);cursor:pointer;white-space:nowrap}.btn:hover{border-color:var(--link);color:var(--link)}.btn.main{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:700}.btn.ic{border-color:transparent;background:none;color:var(--mute);padding:3px 8px}.btn[disabled]{opacity:.5;cursor:default}.btn.on{background:#ffe97a;border-color:#ffe97a}
+.sw{display:inline-flex;border:1px solid var(--rule);border-radius:5px;overflow:hidden}.sw button{border:0;background:var(--bg);color:var(--mute);font:inherit;min-height:30px;padding:0 13px;cursor:pointer}.sw [aria-pressed=true]{background:var(--navy);color:#fff;font-weight:700}
+#total{font-weight:700;padding:3px 10px;border-radius:12px;background:var(--bg);color:var(--mute);white-space:nowrap}#total.pass{color:#fff;background:#157044}#total.fail{color:#fff;background:#b3201f}
+.warn{background:var(--warnbg);color:var(--warn);padding:6px 12px;border-radius:5px;margin:8px 14px 0;font-size:14px}
+.back{display:none}
+#hist{padding:12px 14px 60px;font-size:14px;color:var(--ink);max-width:1240px;margin:0 auto}#hist .tip{margin:0 0 10px;color:var(--mute);font-size:13px}
+.hg{columns:2;column-gap:12px}.hg section{break-inside:avoid;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:10px 12px;margin-bottom:12px}.hg h3{margin:0 0 4px;font-size:14px}
+.hg table{table-layout:fixed}.hg th,.hg td{border:0;border-bottom:1px solid var(--line);height:28px;line-height:1.25;padding:0 3px;text-align:center;font-size:13.5px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.hg th:first-child{width:132px;text-align:left;color:var(--mute);font-size:13px}.hg thead th{font-size:12.5px;height:38px}.hg small{display:block;color:var(--mute);font-size:11.5px}.hg td:nth-last-child(2),.hg thead th:nth-last-child(2){font-weight:700}.hg .big{background:var(--warnbg);color:var(--warn);font-weight:700}.hg button{border:0;background:none;color:var(--link);text-decoration:underline;font:inherit;cursor:pointer;padding:0}.hg tr:last-child>*{border-bottom:0}
+input::placeholder{color:#9a9a86;opacity:1}
+#gate{position:fixed;inset:0;z-index:50;background:var(--page);display:grid;place-items:center;padding:20px}.locked{overflow:hidden}
+.gbox{width:min(360px,100%);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:26px 22px;display:grid;gap:14px;text-align:center}.gbox h1{font-size:20px}.gbox p{overflow-wrap:anywhere}.btn.big{min-height:46px;font-size:16px}
+@media(min-width:1100px){body{padding-left:150px}.bar{position:fixed;inset:0 auto 0 0;width:150px;height:auto;flex-direction:column;align-items:stretch;padding:14px 0;gap:8px;z-index:11}.bar h1{padding:0 16px;font-size:16px}.bar nav{flex-direction:column;height:auto;overflow-y:auto}.bar nav a{height:36px;padding:0 16px;border-left:3px solid transparent}.bar nav a[aria-current]{border-left-color:#fff;box-shadow:none;background:rgb(255 255 255/.12)}.bar nav i{display:block;font-style:normal;font-size:12px;color:#8fa6bf;padding:10px 16px 3px}.bar nav .set{margin-top:auto}#sync{padding:0 16px;white-space:normal}}
+@media(max-width:900px){.hg{columns:1}.bar{display:none}.back{display:inline-block;font-size:26px;line-height:1;text-decoration:none;color:var(--ink);padding:0 8px 4px 0}.tool{font-size:16px;gap:10px}.tool .btn,.tool select,.sw button{font-size:16px;min-height:42px;height:auto}}
+@media print{input::placeholder{color:transparent!important}.bar,.tool,#sync2,#hist,#gate{display:none!important}body{padding:0!important}#form[hidden]{display:block!important}}
+</style>
+</head>
+<body>
+<header class="bar"><h1>加速器 QA</h1><nav aria-label="頁面"><a href="./#home">首頁</a><i>月報</i><a href="./#l1">L1 月報</a><a href="./#l2">L2 月報</a><a href="#CTM" data-m="CTM">CT 月保</a><a href="#BM" data-m="BM">Brachy 月保</a><i>年度</i><a href="./#l1y">L1 年度</a><a href="#CTY" data-m="CTY">CT 年保</a><a href="#BY" data-m="BY">Brachy 年保</a><i>其他</i><a href="./#pointdose">Point dose</a><a href="./#dose">劑量依據</a><a href="./#calibration" class="set">校正與設定</a></nav><p id="sync" role="status">連線中…</p></header>
+<div class="tool">
+ <a class="back" href="./#home" aria-label="回首頁">‹</a><b id="ttl"></b><select id="rlist" aria-label="選報告"></select>
+ <button class="btn ic" id="rnew" type="button">開新的</button><button class="btn ic" id="rdel" type="button">刪除</button>
+ <span class="sw" role="group" aria-label="畫面"><button type="button" id="vform" aria-pressed="true">表單</button><button type="button" id="vhist" aria-pressed="false">歷次</button></span>
+ <span class="grow"></span><span id="total" role="status"></span>
+ <button class="btn" id="btnPen" type="button" title="調整欄位的字大小與位置">調整字體</button><button class="btn" id="blog" type="button">留言 <span id="lbadge"></span></button><button class="btn main" id="bprint" type="button">列印 / 存 PDF</button>
+</div>
+<p class="warn" id="sync2" role="alert" hidden></p>
+<div id="fmtbar"><button data-a="fs-">A−</button><button data-a="fs+">A+</button><span></span><button data-a="al">靠左</button><button data-a="ac">置中</button><button data-a="ar">靠右</button><span></span><button data-a="vt">靠上</button><button data-a="vm">置中</button><button data-a="vb">靠下</button><span></span><button data-a="rs">還原</button></div>
+<div id="form">
+<!-- ======================= 年保 ======================= -->
+<div class="sec" id="annual">
+
+<div class="page">
+<div class="hdr">附件 7-3</div>
+<div class="ttl"><span data-org="hospital"></span>　<u data-org="dept"></u>　CT-SIM 年度品質保證記錄表</div>
+<div class="hblk"><div class="mline">機器名稱: 電腦斷層模擬定位儀　廠牌: <input class="bl w" data-set="abrand"> 型號: <input class="bl m" data-set="amodel"> 測試日期: <input class="f w dt" data-k="adate"></div>
+<div class="mline2">總評: <span class="cb" data-v="合格">■</span>合格　<span class="cb" data-v="不合格">□</span>不合格　測試人員簽名: <input class="f w" data-k="atester">　覆核人員簽名: <input class="f w" data-k="areviewer"></div></div>
+
+<table class="bigt" style="margin-top:1.5mm">
+<colgroup><col style="width:4%"><col style="width:15.5%"><col style="width:12.5%"><col style="width:15.5%"><col style="width:15%"><col style="width:11%"><col style="width:26.5%"></colgroup>
+<tr><th colspan="2">測試項目</th><th colspan="2">設定條件/基準</th><th colspan="2">結果</th><th>容許值</th></tr>
+
+<tr><td class="cn"><span class="ln">十</span><span class="ln">三</span></td><td class="cn">系統安全評估</td><td colspan="2" class="cn">目視及手動測試</td><td colspan="2"><input class="f t" style="text-align:center" data-k="r13"></td><td><span class="ln">1. 機械穩定且沒有阻礙</span><span class="ln">2. 對人員不會有危害</span></td></tr>
+
+<tr><td class="cn"><span class="ln">十</span><span class="ln">四</span></td><td class="cn">切片位置準確性</td><td colspan="2"><span class="ln">CT Laser phantom</span><span class="ln">軸狀掃描 (先取Scout View)</span></td><td colspan="2"><span class="ln">誤差: &lt; <input class="f n" data-k="pos"> mm</span></td><td>±1 mm</td></tr>
+
+<tr><td class="cn"><span class="ln">十</span><span class="ln">五</span></td><td class="cn">切片厚度準確性</td><td colspan="2"><span class="ln">Catphan常規頭部掃描 &lt;註一&gt;</span><span class="ln">Z=FWHM*0.42 &lt;註二&gt;</span><span class="ln">(設定為 <input class="bl" data-set="thick"> mm thickness)</span></td>
+<td colspan="2"><span class="ln">頭部:</span><span class="ln">誤差: <span id="a_z15">-</span> - <span id="a_thk">-</span> = <span id="a_th15">-</span> mm</span></td><td>±1.5 mm</td></tr>
+
+<tr><td class="cn"><span class="ln">十</span><span class="ln">六</span></td><td class="cn">高對比解析度</td><td colspan="2"><span class="ln">Catphan常規頭部、腹部掃描</span><span class="ln">調整至最適合窗寬/窗高</span><span class="ln">&lt;註三&gt;</span></td>
+<td colspan="2"><span class="ln">頭部: <input class="f n" data-k="hr_h"> line pair/cm</span><span class="ln">腹部: <input class="f n" data-k="hr_a"> line pair/cm</span></td><td><span class="ln">1. 頭部掃描模式 ≥6</span><span class="ln">2. 腹部掃描模式 ≥5</span><span class="ln">&nbsp;&nbsp;&nbsp;line pair/cm</span></td></tr>
+
+<tr><td class="cn"><span class="ln">十</span><span class="ln">七</span></td><td class="cn">低對比偵測度</td><td colspan="2"><span class="ln">Catphan常規頭部、腹部掃描</span><span class="ln">調整至最適合窗寬/窗高</span><span class="ln">Supre-Slice 1.0% &lt;註四&gt;</span><span class="ln">基準值: 頭部6mm直徑圓盤</span><span class="ln">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;腹部7mm直徑圓盤</span></td>
+<td colspan="2"><span class="ln">頭部: <input class="f n" data-k="lc_h"> mm</span><span class="ln">腹部: <input class="f w" data-k="lc_a"> mm</span></td><td>最小可辨識直徑需小於或等於基準值</td></tr>
+
+<tr><td class="cn" rowspan="9"><span class="ln">十</span><span class="ln">八</span></td><td class="cn" rowspan="9"><span class="ln">掃描電子密</span><span class="ln">度假體之CT值</span><span class="ln">準確性</span></td><td colspan="4" style="text-align:center"><span class="ln">Catphan常規腹部掃描 &lt;註五&gt;</span></td><td rowspan="9"><span class="ln">1. 水CT值應在±7HU內</span><span class="ln">(此項目在第十九項呈現)</span><span class="ln">2. 其他物質之CT值與</span><span class="ln">基準值差異在30 HU以下</span></td></tr>
+<tr><td class="cn ctr">材質</td><td class="cn ctr">基準值 &lt;註六&gt;</td><td class="cn ctr">測量值</td><td class="cn ctr">誤差</td></tr>
+<tr><td class="cn ctr">PMP</td><td class="cn ctr"><input class="bl w" data-set="cat0"></td><td class="cn ctr"><input class="f w" data-k="m0"></td><td class="cn ctr"><span class="ul" id="a_e0"></span></td></tr>
+<tr><td class="cn ctr">LDPE</td><td class="cn ctr"><input class="bl w" data-set="cat1"></td><td class="cn ctr"><input class="f w" data-k="m1"></td><td class="cn ctr"><span class="ul" id="a_e1"></span></td></tr>
+<tr><td class="cn ctr">Polystyrene</td><td class="cn ctr"><input class="bl w" data-set="cat2"></td><td class="cn ctr"><input class="f w" data-k="m2"></td><td class="cn ctr"><span class="ul" id="a_e2"></span></td></tr>
+<tr><td class="cn ctr">Acrylic</td><td class="cn ctr"><input class="bl w" data-set="cat3"></td><td class="cn ctr"><input class="f w" data-k="m3"></td><td class="cn ctr"><span class="ul" id="a_e3"></span></td></tr>
+<tr><td class="cn ctr">Delrin</td><td class="cn ctr"><input class="bl w" data-set="cat4"></td><td class="cn ctr"><input class="f w" data-k="m4"></td><td class="cn ctr"><span class="ul" id="a_e4"></span></td></tr>
+<tr><td class="cn ctr">Telflon</td><td class="cn ctr"><input class="bl w" data-set="cat5"></td><td class="cn ctr"><input class="f w" data-k="m5"></td><td class="cn ctr"><span class="ul" id="a_e5"></span></td></tr>
+<tr><td class="cn ctr">Air</td><td class="cn ctr"><input class="bl w" data-set="cat6"></td><td class="cn ctr"><input class="f w" data-k="m6"></td><td class="cn ctr"><span class="ul" id="a_e6"></span></td></tr>
+
+<tr><td class="cn"><span class="ln">十</span><span class="ln">九</span></td><td class="cn">水假體影像評估</td><td colspan="2"><span class="ln">Water phantom</span><span class="ln">常規頭部、腹部掃描</span><span class="ln">分別重組並依均勻度及</span><span class="ln">雜訊定義讀取ROI CT值 &lt;註七&gt;</span></td>
+<td colspan="2"><span class="ln">取三組影像最大值:</span><span class="ln">1. 水CT值: <span id="a_w19">-</span> HU</span><span class="ln">2. 不均勻度: <span id="a_u19">-</span> HU</span><span class="ln">3. 雜訊誤差: <span id="a_n19">-</span> %</span><span class="ln">4. 假影: <input class="f s" data-k="fake19"></span></td>
+<td><span class="ln">1. 水CT值應在±7HU內</span><span class="ln">2. 影像不均勻度 5HU</span><span class="ln">3. 雜訊與基準值差異±20%</span><span class="ln">4. 不應存在任何假影</span></td></tr>
+
+<tr><td class="cn"><span class="ln">二</span><span class="ln">十</span></td><td class="cn">劑量輸出穩定度</td><td colspan="2"><span class="ln">2 cm假體置入Farmer</span><span class="ln">S0I0, 10 mm, large FOV</span><span class="ln"><input class="bl" data-set="kvp_dose">kVp, <input class="bl" data-set="mas_dose">mA, 0.5 secs</span><span class="ln">基準值: <input class="bl" data-set="dose_base"> nC</span></td>
+<td colspan="2"><span class="ln">溫度: <input class="f n" data-k="temp"> ℃</span><span class="ln">壓力: <input class="f n" data-k="pres"> mmHg</span><span class="ln">K<sub>TP</sub>= <span id="a_ktp">-</span></span><span class="ln dz">測量值: <input class="f s" data-k="d1"><span class="sl">/</span><input class="f s" data-k="d2"><span class="sl">/</span><input class="f s" data-k="d3"> nC</span><span class="ln">平均測量值: <span id="a_davg">-</span> nC</span></td>
+<td><span class="ln">基準值 ± 10%</span><span class="ln">(<span id="a_drng">-</span> nC)</span></td></tr>
+</table>
+</div>
+
+<div class="page">
+<div class="hdr">附件 7-3</div>
+<table class="bigt">
+<colgroup><col style="width:4%"><col style="width:15.5%"><col style="width:12.5%"><col style="width:15.5%"><col style="width:15%"><col style="width:11%"><col style="width:26.5%"></colgroup>
+<tr><td class="cn"><span class="ln">二</span><span class="ln">十</span><span class="ln">一</span></td><td class="cn">輻射寬度</td><td colspan="2"><span class="ln">墊高 Film 或影像版至中心，</span><span class="ln">掃描 1i, 10mm 及 20mm 二組</span></td>
+<td colspan="2"><span class="ln">10mm 基準: <input class="bl" data-set="nom10"> mm</span><span class="ln">10mm 測量值: <input class="f n" data-k="w10"> mm</span><span class="ln">20mm 基準: <input class="bl" data-set="nom20"> mm</span><span class="ln">20mm 測量值: <input class="f n" data-k="w20"> mm</span></td>
+<td>基準值 ± 20% (or 1 mm)</td></tr>
+</table>
+
+<div class="fblock" style="margin-top:6mm"><div class="note">分析及評估:</div><textarea class="f" rows="2" data-k="analysis"></textarea></div>
+
+<div class="note" style="margin-top:6mm">&lt;註一&gt;常規頭部掃描條件: Brain　kVp <input class="bl" data-set="kvp_brain"> mAs <input class="bl" data-set="mas_brain"></div>
+
+<div class="note" style="margin-top:6mm">&lt;註二&gt; Catphan CT 測試假體影像及切面厚度計算方式說明</div>
+<table style="border:none;margin-top:2mm;table-layout:auto"><tr>
+<td style="border:none;width:70mm;text-align:center;padding:0"><img src="img/ct1.png" alt="" style="width:62mm;display:block;margin:0 auto"></td>
+<td style="border:none;vertical-align:middle;padding:0 0 0 10mm;font-size:9.5pt;line-height:4.8mm"><span class="ln">Zmm = FWHM x 0.42</span><span class="ln">&nbsp;</span><span class="ln">頭部:</span><span class="ln">Z= <input class="f n" data-k="fwhm"> x 0.42 = <span id="a_z2">-</span></span></td></tr></table>
+
+<div class="note" style="margin-top:6mm">&lt;註三&gt; Catphan 量測高對比專用假體影像　　　&lt;註四&gt; Catphan 量測低對比專用假體影像</div>
+<table style="border:none;margin-top:2mm;table-layout:auto"><tr>
+<td style="border:none;width:90mm;text-align:center;padding:0"><img src="img/ct2.png" alt="" style="width:58mm;display:block;margin:0 auto"></td>
+<td style="border:none;text-align:center;padding:0"><img src="img/ct3.png" alt="" style="width:64mm;display:block;margin:0 auto"></td></tr></table>
+<div class="ft" style="left:6mm;bottom:4mm">2015.10.30</div>
+</div>
+
+<div class="page">
+<div class="hdr">附件 7-3</div>
+
+<div class="note">&lt;註五&gt;常規腹部掃描條件: Abdomen　kVp <input class="bl" data-set="kvp_abd"> mAs <input class="bl" data-set="mas_abd"></div>
+
+<div class="note" style="margin-top:6mm">&lt;註六&gt;此表為腹部條件之量測值, 頭部條件之量測值呈現於每月表格中　kVp <input class="bl" data-set="kvp_h6"> mAs <input class="bl" data-set="mas_h6"></div>
+
+<div class="note" style="margin-top:6mm">&lt;註七&gt;均勻水假體掃描影像及 ROI 建議圈選位置(臨床使用之頭部掃描條件無法重組最大FOV)</div>
+
+<table style="border:none;margin-top:2mm;table-layout:auto"><tr>
+<td style="border:none;width:66mm;vertical-align:top;padding:0"><img src="img/ct4.png" alt="" style="width:62mm;display:block">
+<div style="margin-top:4mm;font-size:9.5pt;line-height:4.8mm"><span class="ln">雜訊基準值=</span><span class="ln">頭部: <input class="bl" data-set="base_hn"></span><span class="ln">腹部: <input class="bl" data-set="base_an"></span><span class="ln">腹部重組: <input class="bl" data-set="base_gn"></span></div>
+</td>
+<td class="rl" style="border:none;vertical-align:top;padding:0 0 0 4mm;font-size:9.5pt;line-height:4.8mm">
+<span class="ln gry" style="display:inline-block;padding:0 2px">頭部:</span>
+<span class="ln">中央 ROI CT 值: <input class="f n" data-k="hc"> 標準差: <input class="f n" data-k="hsd"></span>
+<span class="ln">周圍四個 ROI CT 值: <input class="f s" data-k="hr1">, <input class="f s" data-k="hr2">, <input class="f s" data-k="hr3">, <input class="f s" data-k="hr4"></span>
+<span class="ln">平均: <span id="a_havg">-</span></span>
+<span class="ln">均勻度= <span id="a_havg2">-</span> − <span id="a_hcc">-</span> = <span id="a_hU">-</span>　雜訊誤差= <span id="a_hN">-</span></span>
+<span class="ln gry" style="display:inline-block;padding:0 2px">腹部:</span>
+<span class="ln">中央 ROI CT 值: <input class="f n" data-k="ac"> 標準差: <input class="f n" data-k="asd"></span>
+<span class="ln">周圍四個 ROI CT 值: <input class="f s" data-k="ar1">, <input class="f s" data-k="ar2">, <input class="f s" data-k="ar3">, <input class="f s" data-k="ar4"></span>
+<span class="ln">平均: <span id="a_aavg">-</span></span>
+<span class="ln">均勻度= <span id="a_aavg2">-</span> − <span id="a_acc">-</span> = <span id="a_aU">-</span>　雜訊誤差= <span id="a_aN">-</span></span>
+<span class="ln gry" style="display:inline-block;padding:0 2px">腹部重組: 最大 FOV 重組( FOV= 65cm )</span>
+<span class="ln">中央 ROI CT 值: <input class="f n" data-k="gc"> 標準差: <input class="f n" data-k="gsd"></span>
+<span class="ln">周圍四個 ROI CT 值: <input class="f s" data-k="gr1">, <input class="f s" data-k="gr2">, <input class="f s" data-k="gr3">, <input class="f s" data-k="gr4"></span>
+<span class="ln">平均: <span id="a_gavg">-</span></span>
+<span class="ln">均勻度= <span id="a_gavg2">-</span> − <span id="a_gcc">-</span> = <span id="a_gU">-</span>　雜訊誤差= <span id="a_gN">-</span></span>
+</td></tr></table>
+<div class="ft" style="left:6mm;bottom:4mm">2015.10.30</div>
+</div>
+</div>
+
+<!-- ======================= 月保 ======================= -->
+<div class="sec" id="monthly">
+
+<div class="page">
+<div class="hdr">附件 7-3</div>
+<div class="ttl"><span data-org="hospital"></span>　<u data-org="dept"></u>　CT-SIM 每月品質保證記錄表</div>
+<div class="mline">機器名稱: 電腦斷層模擬定位儀　廠牌: <input class="bl w" data-set="mabrand"> 型號: <input class="bl m" data-set="mamodel"> 測試日期: <input class="f w dt" data-k="madate"></div>
+<div class="mline2">總評: <span class="cb" data-v="合格">■</span>合格　<span class="cb" data-v="不合格">□</span>不合格　測試人員簽名: <input class="f w" data-k="matester">　覆核人員簽名: <input class="f w" data-k="mareviewer"></div>
+
+<table style="margin-top:1.5mm">
+<colgroup><col style="width:4%"><col style="width:21%"><col style="width:14%"><col style="width:12%"><col style="width:15%"><col style="width:13%"><col style="width:21%"></colgroup>
+<tr><th colspan="2">測試項目</th><th colspan="2">設定條件/基準</th><th colspan="2">結果</th><th>容許值</th></tr>
+
+<tr><td class="cn nm">四</td><td class="cn nm">影像工作站影像顯示<br>器評估</td><td colspan="2" class="cn">廠商建議之窗寬/窗高</td><td colspan="2" class="cn"><input class="f t" style="text-align:center" data-k="mr4"></td><td>符合 SMPTE 合格標準</td></tr>
+
+<tr><td class="cn nm">五</td><td class="cn nm">檢查床水平檢測<br>(加 20 公斤物體)</td><td colspan="2"><span class="ln">延伸至最長見外之縱向</span><span class="ln">基準值= <input class="bl" data-set="base_5"><span class="deg">°</span></span></td>
+<td colspan="2"><span class="ln">1. 縱向水平: <input class="f n" data-k="mlev_v"><span class="deg">°</span></span><span class="ln">2. 橫向水平: <input class="f n" data-k="mlev_h"><span class="deg">°</span></span></td><td><span class="ln">1. 縱向基準值 ±1°</span><span class="ln">2. 橫向: &lt; 0.5°</span></td></tr>
+
+<tr><td class="cn nm">六</td><td class="cn nm">檢查床垂直與縱向移<br>動位置準確性</td><td colspan="2"><span class="ln">垂直: <input class="bl" data-set="m6v"> cm</span><span class="ln">縱向: <input class="bl" data-set="m6h"> cm</span></td>
+<td colspan="2"><span class="ln">垂直: <input class="f n" data-k="mv6a"> cm</span><span class="ln">縱向: <input class="f n" data-k="mv6b"> cm</span></td><td>≤ ±2 mm</td></tr>
+
+<tr><td class="cn nm">七</td><td class="cn nm">雷射與影像切面之相對<br>軸向關係一致性</td><td colspan="2"><span class="ln">CT Laser phantom</span><span class="ln">軸狀掃描</span></td>
+<td colspan="2"><span class="ln">誤差: ≦ <input class="f n" data-k="mv7"> mm</span></td><td><span class="ln">≤ ±2 mm</span><span class="ln">影像清楚看到標記</span></td></tr>
+
+<tr><td class="cn nm">八</td><td class="cn nm">定位雷射與機架雷射<br>間隔長度準確性</td><td colspan="2"><span class="ln">CT Laser phantom</span><span class="ln">軸狀掃描</span><span class="ln">間隔60公分</span></td>
+<td colspan="2"><span class="ln">目視: <input class="f n" data-k="mv8a"> cm</span><span class="ln">掃描: <input class="f n" data-k="mv8b"> cm</span></td><td>≤ ±2 mm</td></tr>
+
+<tr><td class="cn nm">九</td><td class="cn nm">定位雷射移動的準確<br>性</td><td colspan="2"><span class="ln">天花板雷射左右各移</span><span class="ln">動 20cm</span><span class="ln">兩側牆雷射上下各移</span><span class="ln">動 10cm</span></td>
+<td colspan="2"><span class="ln">左右誤差: <input class="f n" data-k="mv9a"> mm</span><span class="ln">上下誤差: <input class="f n" data-k="mv9b"> mm</span></td><td>≤ ±2 mm</td></tr>
+
+<tr><td class="cn nm">十</td><td class="cn nm">檢查床與影像切面軸<br>向吻合性</td><td colspan="2"><span class="ln">CT Laser phantom</span><span class="ln">軸狀掃描</span><span class="ln">間隔 60 公分</span></td>
+<td colspan="2"><span class="ln">目視: <input class="f n" data-k="mv10a"> cm</span><span class="ln">掃描: <input class="f n" data-k="mv10b"> cm</span></td><td>≤ ±2 mm</td></tr>
+
+<tr><td class="cn nm">十<br>一</td><td class="cn nm">水假體影像均勻度及<br>雜訊評估<br>Abdomen<br>kvp: <input class="bl" data-set="kvp_m11"><br>mAs: <input class="bl" data-set="mas_m11"></td>
+<td colspan="2"><span class="ln">Water phantom 常規</span><span class="ln">腹部掃描&lt;註一&gt;</span><span class="ln">均勻度: 周圍與中央</span><span class="ln">ROI CT值差異</span><span class="ln">雜訊: 中央 ROI CT值</span><span class="ln">之標準差</span><span class="ln">基準值= <input class="bl" data-set="base_w"></span></td>
+<td colspan="2"><span class="ln">周圍四個 ROI CT 值:</span><span class="ln"><input class="f s" data-k="mu1">, <input class="f s" data-k="mu2">, <input class="f s" data-k="mu3">, <input class="f s" data-k="mu4"></span><span class="ln">平均: <span id="m_avg">-</span></span><span class="ln">中央 ROI CT 值: <input class="f n" data-k="muc"></span><span class="ln">雜訊(標準差): <input class="f n" data-k="musd"></span><span class="ln">均勻度: <span id="m_U">-</span></span><span class="ln">雜訊誤差: <span id="m_N">-</span> %</span></td>
+<td><span class="ln">1. 影像不均勻度</span><span class="ln">&nbsp;&nbsp;&nbsp;≤ ±5HU</span><span class="ln">2. 雜訊與基準值差異</span><span class="ln">&nbsp;&nbsp;&nbsp;≤ ±20%</span></td></tr>
+
+<tr><td class="cn nm">十<br>二</td><td class="cn nm">CT 值準確性<br>Brain<br>kvp: <input class="bl" data-set="kvp_m12"><br>mAs: <input class="bl" data-set="mas_m12"></td>
+<td colspan="4" style="padding:0">
+<table class="sub">
+<colgroup><col style="width:25%"><col style="width:25%"><col style="width:25%"><col style="width:25%"></colgroup>
+<tr><td colspan="4">Catphan 常規頭部掃描&lt;註二&gt;</td></tr>
+<tr><td>材質&lt;註三&gt;</td><td>基準值</td><td>測量值</td><td>誤差</td></tr>
+<tr><td>PMP</td><td><input class="bl" data-set="cat0"></td><td><input class="f" data-k="mm0"></td><td><span class="ul" id="m_e0"></span></td></tr>
+<tr><td>LDPE</td><td><input class="bl" data-set="cat1"></td><td><input class="f" data-k="mm1"></td><td><span class="ul" id="m_e1"></span></td></tr>
+<tr><td>Polystyrene</td><td><input class="bl" data-set="cat2"></td><td><input class="f" data-k="mm2"></td><td><span class="ul" id="m_e2"></span></td></tr>
+<tr><td>Acrylic</td><td><input class="bl" data-set="cat3"></td><td><input class="f" data-k="mm3"></td><td><span class="ul" id="m_e3"></span></td></tr>
+<tr><td>Delrin</td><td><input class="bl" data-set="cat4"></td><td><input class="f" data-k="mm4"></td><td><span class="ul" id="m_e4"></span></td></tr>
+<tr><td>Telflon</td><td><input class="bl" data-set="cat5"></td><td><input class="f" data-k="mm5"></td><td><span class="ul" id="m_e5"></span></td></tr>
+<tr><td>Air</td><td><input class="bl" data-set="cat6"></td><td><input class="f" data-k="mm6"></td><td><span class="ul" id="m_e6"></span></td></tr>
+</table></td>
+<td><span class="ln">1. 水 CT 值應在±7HU</span><span class="ln">內(此數值在第十一</span><span class="ln">項呈現)</span><span class="ln">2. 其他物質之 CT 值</span><span class="ln">與基準值差異在</span><span class="ln">30 HU 以下</span></td></tr>
+</table>
+<div style="margin-top:3mm"><div class="fblock"><div class="note">分析及評估:</div><textarea class="f" rows="1" data-k="manalysis"></textarea></div></div>
+</div>
+
+<div class="page">
+<div class="hdr">附件 7-3</div>
+
+<div class="note" style="margin-top:6mm">&lt;註一&gt;常規腹部掃描條件: Abdomen，執行此項目，記得執行 scout view</div>
+
+<div class="note" style="margin-top:6mm">&lt;註二&gt;常規頭部掃描條件: Brain</div>
+
+<div class="note" style="margin-top:6mm">&lt;註三&gt; Catphan 假體切面說明</div>
+<table style="border:none;margin-top:2mm;table-layout:auto"><tr><td style="border:none;text-align:center;padding:0"><img src="img/ct5.png" alt="" style="width:150mm;display:block;margin:0 auto"></td></tr></table>
+
+<div class="ft" style="right:6mm;bottom:4mm;text-align:left"><span data-org="ctform"></span></div>
+</div>
+</div>
+
+<!-- ======================= Brachy 年保 ======================= -->
+<div class="sec" id="bannual">
+<div class="page">
+<div class="hdr">附件3-3</div>
+<div class="ttl" style="font-size:12pt"><span data-org="hospital"></span>　<u data-org="dept"></u>　遙控後荷式近接治療設備年品質保證測試</div>
+<div class="hblk bw"><div class="mline"><span style="display:inline-block;width:112mm">機器名稱: <input class="bl m" data-set="bn_mach"> 　檢查日期: <input class="f w dt" data-k="bn_date"></span><span class="rt">檢查人員簽名: <input class="f w" data-k="bn_tester"></span></div>
+<div class="mline2"><span style="display:inline-block;width:112mm">總評: <span class="cb" data-v="合格">■</span>合格　<span class="cb" data-v="不合格">□</span>不合格</span><span class="rt">覆核人員簽名: <input class="f w" data-k="bn_reviewer"></span></div></div>
+<div class="note" style="margin-top:4mm">檢測內容：</div>
+<table style="margin-top:2mm">
+<colgroup><col style="width:50%"><col style="width:25%"><col style="width:25%"></colgroup>
+<tr><th>測試項目</th><th>結果</th><th>容許值</th></tr>
+<tr><td>B3-1. 輻射安全系統確認、警示系統、視聽監測器系統、安全連鎖(含門、緊急停止與臨時中斷)</td><td class="cn"><input class="f t" style="text-align:center" data-k="bn1"></td><td>功能正常</td></tr>
+<tr><td>B3-2. 檢視裝療器及裝療管完整性</td><td class="cn"><input class="f t" style="text-align:center" data-k="bn2"></td><td>功能正常</td></tr>
+</table>
+<div class="fblock" style="margin-top:8mm"><div class="note">分析及評估：</div><textarea class="f" rows="2" data-k="bn_an"></textarea></div>
+</div>
+</div>
+
+<!-- ======================= Brachy 月保 ======================= -->
+<div class="sec" id="bmonthly">
+<div class="nop helper" id="bm_helper">
+ <div><b>輸入輔助</b>（不會印出）<span class="hm">　報告檔可直接拖進這個框，自動判斷種類</span></div>
+ <div><button type="button" id="bm_import_src_btn">匯入換射源報告</button><input type="file" id="bm_import_src" accept=".pdf,.docx,.doc" style="display:none"> <span class="hm">換射源時用，Word 或單頁 PDF → 藍色欄位</span></div>
+ <div><button type="button" id="bm_import_btn">匯入現場 QA 報告</button><input type="file" id="bm_import" accept=".pdf" style="display:none"> <span class="hm">每月用，PDF → 量測資料，並取前 2 頁當附件</span></div>
+ <div>換射源時間 <input class="bl" style="width:38mm" data-set="bsrc_dt" placeholder="YYYY.MM.DD HH:MM">　本次量測時間 <input class="f" style="width:38mm" data-k="bmeas_dt" placeholder="YYYY.MM.DD HH:MM"></div>
+ <div>AK 強度 <input class="f n" data-k="bak"> mGy·m²·h⁻¹　常數 <input class="bl n" data-set="bkair"> <b id="bak_hint"></b> <button type="button" id="useAlt">採用換算值</button></div>
+ <div>附件　QA 報告 <span id="att_pdf_name" class="hm">未載入</span> <label><input type="checkbox" id="att_pdf_on" checked>列印前 2 頁</label>
+  　<button type="button" id="att_img_btn">選擇位置圖…</button><input type="file" id="att_img_file" accept="image/*" style="display:none"> <span id="att_img_name" class="hm">未載入</span> <input class="ay" id="att_date" placeholder="日期 YYYY.MM.DD" style="width:34mm"> <label><input type="checkbox" id="att_img_on" checked>列印</label>　<button type="button" id="clearAtt">全部移除</button></div>
+</div>
+<div class="page">
+<div class="hdr">附件3-3</div>
+<div class="ttl" style="font-size:12pt"><span data-org="hospital"></span>　<u data-org="dept"></u>　遙控後荷式近接治療設備每月品質保證測試</div>
+<div class="hblk bw"><div class="mline"><span style="display:inline-block;width:112mm">機器名稱: <input class="bl m" data-set="bm_mach"> 　檢查日期: <input class="f w dt" data-k="bm_date"></span><span class="rt">檢查人員簽名: <input class="f w" data-k="bm_tester"></span></div>
+<div class="mline2"><span style="display:inline-block;width:112mm">總評: <span class="cb" data-v="合格">■</span>合格　<span class="cb" data-v="不合格">□</span>不合格</span><span class="rt">覆核人員簽名: <input class="f w" data-k="bm_reviewer"></span></div></div>
+<div class="note" style="margin-top:4mm">檢測內容：</div>
+<table style="margin-top:2mm">
+<colgroup><col style="width:48%"><col style="width:32%"><col style="width:20%"></colgroup>
+<tr><th>測試項目</th><th>結果</th><th>容許值</th></tr>
+<tr><td>B2-1. 輻射安全系統確認、警示系統、視聽監測器系統、安全連鎖(含門、緊急停止與臨時中斷)</td><td class="cn"><input class="f t" style="text-align:center" data-k="bm1"></td><td>功能正常</td></tr>
+<tr><td>B2-2. 備用電池狀況</td><td class="cn"><input class="f t" style="text-align:center" data-k="bm2"></td><td>功能正常</td></tr>
+<tr><td>B2-3. 檢視輻射源導線完整性</td><td class="cn"><input class="f t" style="text-align:center" data-k="bm3"></td><td>功能正常</td></tr>
+<tr><td><span class="ln">B2-4. 輻射源速率</span><span style="display:block;height:3mm"></span><span class="ln" style="padding-left:10mm">標準值: <input class="bl" data-set="bs_std"> s / <input class="bl" data-set="bs_dist"> mm</span></td>
+<td><span class="ln">誤差值： <span id="bq_err">-</span> sec</span><span style="display:block;height:3mm"></span><span class="ln">測量值： <input class="f n" data-k="bmeas4"> sec / 1200 mm</span></td>
+<td>啟動輻射源由原點至最遠距離之時間誤差為小於一秒</td></tr>
+<tr><td>B2-5. 輻射源強度（每月、每年為計算值，換輻射源為實測值）</td>
+<td><span class="ln">計算誤差值: <span id="bq_Aerr">-</span></span></td><td>小於百分之一</td></tr>
+<tr><td>B2-6. 輻射源停留位置</td><td><span class="ln">誤差值： &lt; <input class="f n" data-k="bpos"> mm</span></td><td>小於一毫米</td></tr>
+<tr><td><span class="ln">B2-7. 輻射源停留時間</span><span style="display:block;height:3mm"></span><span class="ln" style="padding-left:10mm"><input class="bl" data-set="bs30"> s / <input class="bl" data-set="bs60"> s</span></td>
+<td><span class="ln">誤差值： &lt; <input class="f n" data-k="bt_lim"> sec</span><span style="display:block;height:3mm"></span><span class="ln">測量值： <input class="f n" data-k="bt30">s / <input class="f n" data-k="bt60">s</span></td>
+<td>每分鐘小於一秒</td></tr>
+</table>
+
+<div class="note" style="margin-top:5mm">校驗儀器：<input class="bl" data-set="binst" style="width:70mm"></div>
+<div style="margin:5mm 0 0 6mm;font-family:'Times New Roman',serif;font-size:14pt;line-height:12mm">
+<div>A = A<sub>0</sub>e<sup>-λ·t</sup></div>
+<div>= <input class="bl n" data-set="bA0"> x e<sup class="ex">–(0.693/<input class="bl n" data-set="bhalf">) x <input class="f n" data-k="bt_d"></sup> = <span id="bq_A">-</span> Ci</div>
+<div>Error = (<span id="bq_A2">-</span> – <input class="f n" data-k="bmeas">) /<span id="bq_meas">-</span> = <span id="bq_Aerr2">-</span></div>
+</div>
+
+<div class="fblock" style="margin-top:8mm"><div class="note">分析及評估：</div><textarea class="f" rows="1" data-k="bm_an"></textarea></div>
+<div class="ft" style="right:6mm;bottom:4mm;text-align:left"><span data-org="brform"></span></div>
+</div>
+<div id="att_wrap"></div>
+</div>
+
+</div>
+<div id="hist" hidden></div>
+<div id="rmenu" class="nop"></div>
+<div id="rdlg" class="nop" style="display:none"><div class="rbox">
+ <div class="lhead"><b id="rtitle">編輯名單</b></div>
+ <div style="padding:10px 14px"><textarea id="rtext" rows="8" placeholder="一行一位"></textarea><div class="lnote" style="padding:6px 0 0">一行一位，由上到下就是選單順序。L1、L2 也用同一份名單，已填好的報告不會被改。</div></div>
+ <div class="lform" style="flex-direction:row;justify-content:flex-end"><button id="rcancel" type="button">取消</button><button id="rsave" type="button">完成</button></div>
+</div></div>
+<div id="logdlg" class="nop" style="display:none"><div class="lbox">
+ <div class="lhead"><b>留言與記錄</b><span id="lsub"></span><button id="lclose" type="button">關閉</button></div>
+ <div id="llist"></div>
+ <div class="lform"><input id="lauthor" placeholder="你的姓名" maxlength="10"><textarea id="ltext" maxlength="300" placeholder="留言（最多 300 字）"></textarea><button id="ladd" type="button">送出留言</button></div>
+ <div class="lnote">送出後大家馬上看得到。超過一年的留言會自動刪除，已釘選（最多 10 則）和換射源記錄一律保留。</div>
+</div></div>
+<div id="gate" hidden></div>
+<script src="lib/supabase.js?v=3"></script>
+<script src="js/cloud.js?v=3"></script>
+<script src="js/ctdef.js?v=3"></script>
+<script src="js/store.js?v=3"></script>
+<script src="js/ct.js?v=3"></script>
+</body>
+</html>

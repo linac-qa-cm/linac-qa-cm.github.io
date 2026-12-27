@@ -193,6 +193,16 @@ summary{cursor:pointer;color:var(--link);padding:6px 0 2px;font-size:13px}
 .chips{display:flex;gap:6px;margin-bottom:4px;overflow-x:auto;scrollbar-width:none}.chips button{flex:none;border:1px solid var(--line);background:none;border-radius:16px;padding:3px 13px;min-height:30px;cursor:pointer;color:var(--mute)}.chips [aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:700}
 .reps{list-style:none;padding:0}.reps li{display:grid;grid-template-columns:minmax(0,1fr) 92px;align-items:center;gap:8px;border-top:1px solid var(--line)}.reps li:first-child{border:0}
 .reps li>button:first-child{display:grid;grid-template-columns:110px 90px 1fr;gap:8px;align-items:center;min-height:42px;border:0;background:none;text-align:left;cursor:pointer;padding:0}.reps li>button:first-child:hover{color:var(--link)}.reps span{color:var(--mute)}
+/* 年保提醒、連結、放入 PDF */
+.due{margin:0 0 12px}.pan h2 .btn+.btn{margin-left:0}
+.yrs{list-style:none;padding:0}.yrs li{display:grid;grid-template-columns:110px 150px 200px 1fr 84px;gap:10px;align-items:center;min-height:42px;border-top:1px solid var(--line)}.yrs li:first-child{border:0}.yrs span,.yrs label{color:var(--mute)}.yrs input{height:30px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink);padding:0 6px;width:148px}.yrs .hot{color:var(--warn);font-weight:700}.yrs .nof{font-size:12.5px;text-align:center}
+.links{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}.links button{display:grid;gap:1px;align-content:start;text-align:left;border:1px solid var(--line);border-radius:7px;background:var(--bg);padding:10px 12px;cursor:pointer}.links button:hover{border-color:var(--link)}.links b{font-size:15px}.links span{color:var(--mute);font-size:13px}
+.reps li:has(.del){grid-template-columns:minmax(0,1fr) 92px 48px}
+.putr{border-top:1px solid var(--line);padding-top:8px}.putr:first-of-type{border:0;padding:0}.putr b{overflow-wrap:anywhere}.putr .row{justify-content:flex-start;margin-top:6px}.putr select,.putr input{height:34px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--ink);padding:0 6px}.putr .hotx{color:var(--warn)}
+/* 劑量依據 */
+.dh{display:flex;gap:12px;align-items:center;margin:18px 2px 8px}.dh h3{margin:0;font-size:17px}.dh select{height:32px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);color:var(--ink)}
+.di{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 16px;margin:0}.di dt{color:var(--mute);font-size:12.5px}.di dd{margin:0}
+.dz th small,.dz td small{display:block;font-size:11.5px;line-height:1.25}.dz th small{margin-top:3px}.dz.many .hw{width:27%}.dz.many td{font-size:13px}.dz .good{color:var(--ok)}.dz .bad{color:var(--warn);background:none}.dz .hw{width:36%;text-align:left;color:var(--mute);font-size:12.5px;line-height:1.3;padding:2px 0 2px 10px;font-weight:400}.dz .big1>*{background:var(--soft);font-weight:700}.dz .big1 .hw{font-weight:400}.dz tbody th{color:var(--ink)}
 /* 儀器收成一行 */
 .kitline{display:none;gap:8px;align-items:center}.kitline>span{flex:1;display:flex;flex-wrap:wrap;gap:0 16px}.kitline>span>span{white-space:nowrap}.shut>.kitline{display:flex}.shut>.kit{display:none}
 .mailto{margin-left:8px;color:var(--mute);font-size:13px}
@@ -201,7 +211,8 @@ summary{cursor:pointer;color:var(--link);padding:6px 0 2px;font-size:13px}
 .gbox{width:min(360px,100%);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:26px 22px;display:grid;gap:14px;text-align:center}.gbox h1{font-size:20px}.gbox p{overflow-wrap:anywhere}.btn.big{min-height:46px;font-size:16px}
 .gear{display:none;color:#fff;text-decoration:none}
 /* 筆電：選單放左邊 */
-@media(min-width:1100px){body{padding-left:150px}.bar{position:fixed;inset:0 auto 0 0;width:150px;height:auto;flex-direction:column;align-items:stretch;padding:14px 0;gap:10px}.bar h1{padding:0 16px;font-size:16px}.bar nav{flex-direction:column;height:auto}.bar nav a{height:40px;padding:0 16px;border:0;border-left:3px solid transparent}.bar nav a[aria-current]{border-left-color:#fff;background:rgb(255 255 255/.12)}.bar nav a[href="#calibration"]{margin-top:auto}#sync{padding:0 16px;white-space:normal}}
+.bar nav i{display:none}
+@media(min-width:1100px){body{padding-left:150px}.bar{position:fixed;inset:0 auto 0 0;width:150px;height:auto;flex-direction:column;align-items:stretch;padding:14px 0;gap:10px}.bar h1{padding:0 16px;font-size:16px}.bar nav{flex-direction:column;height:auto}.bar nav{overflow-y:auto}.bar nav i{display:block;font-size:12px;color:#8fa6bf;padding:10px 16px 3px}.bar nav a{height:36px;padding:0 16px;border:0;border-left:3px solid transparent}.bar nav a[aria-current]{border-left-color:#fff;background:rgb(255 255 255/.12)}.bar nav a[href="#calibration"]{margin-top:auto}#sync{padding:0 16px;white-space:normal}}
 @media(pointer:coarse){.reps li>button:first-child{min-height:48px}.chips button{min-height:36px}.card em{line-height:42px}}
 
 /* 對話框與 PDF 預覽 */
@@ -223,8 +234,8 @@ dialog ul{padding-left:1.3em}
 @media(pointer:coarse){:root{--h:38px}tbody tr:not(:has(input)){--h:28px}table[data-down] thead tr:first-child:last-child th{top:45px}.btn{min-height:38px}.btn.sm{min-height:34px}.yn label{height:36px}td input,.fd input,.fd select,.box,.top select,.top input,#note{font-size:16px!important}.fd input,.fd select,.box,.top select{height:38px!important}.sum button{min-height:42px}#steps button{height:44px}.ctp{line-height:38px}.seg th{height:30px}}
 @media(max-width:819px){
 html{scroll-padding-top:46px}
-.bar{height:48px;padding:0 12px;gap:12px}.bar h1{flex:1;font-size:16px}.bar nav{display:none}.gear{display:grid;place-items:center;height:44px;padding:0 4px}body:not([data-tab=home]) .bar{display:none}.top .back{display:grid;place-items:center;font-size:30px;line-height:1;width:34px;height:40px;margin:-4px 0 0 -6px;color:var(--ink);text-decoration:none}body[data-tab=pointdose] .back.only,body[data-tab=calibration] .back.only{display:inline-block;padding:8px 4px 10px;font-size:16px;color:var(--link);text-decoration:none}
-.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.card{padding:12px}.reps li{grid-template-columns:minmax(0,1fr) auto}.reps li>i{display:none}.reps li>button:first-child{grid-template-columns:86px 64px 1fr;gap:6px;font-size:13.5px}
+.bar{height:48px;padding:0 12px;gap:12px}.bar h1{flex:1;font-size:16px}.bar nav{display:none}.gear{display:grid;place-items:center;height:44px;padding:0 4px}body:not([data-tab=home]) .bar{display:none}.top .back{display:grid;place-items:center;font-size:30px;line-height:1;width:34px;height:40px;margin:-4px 0 0 -6px;color:var(--ink);text-decoration:none}body[data-tab=pointdose] .back.only,body[data-tab=dose] .back.only,body[data-tab=calibration] .back.only{display:inline-block;padding:8px 4px 10px;font-size:16px;color:var(--link);text-decoration:none}
+.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.yrs li{grid-template-columns:1fr auto;gap:4px 8px;padding:9px 0}.yrs .ls,.yrs .gp{text-align:right}.yrs li>.btn,.yrs li>.nof{grid-column:1/-1}.yrs input{height:36px;font-size:16px;width:168px}.dz .hw{display:none}.card{padding:12px}.reps li{grid-template-columns:minmax(0,1fr) auto}.reps li>i{display:none}.reps li>button:first-child{grid-template-columns:86px 84px 1fr;gap:6px;font-size:13.5px}
 main{padding:8px 8px 60px}
 .top{gap:6px;flex-wrap:wrap}#v-month .top>.grow{display:block}.top .btn.main{margin-left:auto}tr.seg small{display:block!important;font-size:12px;margin-top:1px}.pan h2{flex-wrap:wrap}.pan h2>b{flex:1 1 36%}.pan h2 small{order:9;flex:1 0 100%}small output{font-size:inherit!important}td input{width:calc(100% - 4px);padding:0}.tight col:first-child{width:42px!important}.tight col.o{width:42px}.tight td output,.tight .bs{font-size:14px;padding:0}.tight tbody th{padding-right:0;font-size:12.5px}#steps b:not(.sh){display:none}#steps .sh{display:inline}#who{display:block;padding:3px 10px}#ttl{font-size:15px}#total{padding:3px 8px;font-size:13px}#rlist{max-width:128px}#rlist,#total{flex:none}.pdfd{display:none}.pdfm{display:block;flex:1 0 100%!important}.acts{grid-column:1/-1;gap:8px;flex-wrap:wrap}.acts .btn{flex:1;border-color:var(--rule)}
 #meta{display:none;order:9;flex:1 0 100%;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:8px 10px;gap:8px}#meta.open{display:grid;grid-template-columns:1.35fr 1fr 1fr}#meta label{display:grid}#meta input,#meta input[type=date],[data-m=L1Y] #m-insp{width:100%;height:36px;padding:0 2px}
@@ -244,7 +255,7 @@ td input,output,.bs,.say{font-size:14.5px}
 <header class="bar">
   <h1>加速器 QA</h1>
   <nav aria-label="頁面">
-    <a href="#home">首頁</a><a href="#l1">L1 月報</a><a href="#l2">L2 月報</a><a href="#l1y">L1 年度</a><a href="#pointdose">Point dose</a><a href="#calibration">校正與設定</a>
+    <a href="#home">首頁</a><i>月報</i><a href="#l1">L1 月報</a><a href="#l2">L2 月報</a><a href="ct.html#CTM">CT 月保</a><a href="ct.html#BM">Brachy 月保</a><i>年度</i><a href="#l1y">L1 年度</a><a href="ct.html#CTY">CT 年保</a><a href="ct.html#BY">Brachy 年保</a><i>其他</i><a href="#pointdose">Point dose</a><a href="#dose">劑量依據</a><a href="#calibration">校正與設定</a>
   </nav>
   <p id="sync" role="status">連線中…</p>
   <a class="gear" href="#calibration">設定</a>
@@ -277,6 +288,8 @@ td input,output,.bs,.say{font-size:14.5px}
   </div>
   <!-- Point dose -->
   <div id="v-pointdose" hidden></div>
+  <!-- 劑量依據 -->
+  <div id="v-dose" hidden></div>
   <!-- 校正與設定 -->
   <div id="v-calibration" hidden></div>
 </main>
@@ -286,19 +299,21 @@ td input,output,.bs,.say{font-size:14.5px}
 <datalist id="p-insp"></datalist>
 <div id="gate" hidden></div>
 
-<script src="lib/supabase.js?v=2"></script>
-<script src="js/cloud.js?v=2"></script>
-<script src="js/calc.js?v=2"></script>
-<script src="js/l2.js?v=2"></script>
-<script src="js/l1.js?v=2"></script>
-<script src="js/l1y.js?v=2"></script>
-<script src="js/pd.js?v=2"></script>
-<script src="js/mcc.js?v=2"></script>
-<script src="js/forms.js?v=2"></script>
-<script src="js/readpdf.js?v=2"></script>
-<script src="js/pdfout.js?v=2"></script>
-<script src="js/excel.js?v=2"></script>
-<script src="js/store.js?v=2"></script>
-<script src="js/app.js?v=2"></script>
+<script src="lib/supabase.js?v=3"></script>
+<script src="js/cloud.js?v=3"></script>
+<script src="js/calc.js?v=3"></script>
+<script src="js/l2.js?v=3"></script>
+<script src="js/l1.js?v=3"></script>
+<script src="js/l1y.js?v=3"></script>
+<script src="js/pd.js?v=3"></script>
+<script src="js/mcc.js?v=3"></script>
+<script src="js/forms.js?v=3"></script>
+<script src="js/readpdf.js?v=3"></script>
+<script src="js/pdfout.js?v=3"></script>
+<script src="js/ctdef.js?v=3"></script>
+<script src="js/ctread.js?v=3"></script>
+<script src="js/excel.js?v=3"></script>
+<script src="js/store.js?v=3"></script>
+<script src="js/app.js?v=3"></script>
 </body>
 </html>

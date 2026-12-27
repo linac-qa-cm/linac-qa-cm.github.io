@@ -214,7 +214,7 @@
   const pageOf = k => M.TABS.findIndex(t => t[1].includes(k));
   // 年度品保：同一天的 L1 月報量過的值，自動帶進空格
   function pullMonth() {
-    if (mk !== 'L1Y') return; const m = Object.values(Store.d.reports).filter(x => x.m === 'L1' && x.date === rep.date).sort((a, b) => (b.at || 0) - (a.at || 0))[0], n = m ? L1Y.pull(rep, merge(L1M.blank('', ''), m)) : 0;
+    if (mk !== 'L1Y') return; const m = Object.values(Store.d.reports).filter(x => x.m === 'L1' && x.date === rep.date && !x.ext).sort((a, b) => (b.at || 0) - (a.at || 0))[0], n = m ? L1Y.pull(rep, merge(L1M.blank('', ''), m)) : 0;
     $('#pullmsg').textContent = n ? `已從 ${ymd(rep.date)} 的 L1 月報帶入 ${n} 格：儀器、溫壓、10*10 和 15*15 讀數。` : ''; if (n) { load($('#v-month'), rep); touch(); }
   }
 
@@ -223,7 +223,7 @@
   const four = p => [0, 1, 2, 3].map(i => `${p}.${i}`), two = p => FS2.flatMap(f => [`${p}.${f}.0`, `${p}.${f}.1`]);
   const CARRY = { L2: { 2: ['cross', ...four('g'), ...four('c'), ...FS.flatMap(f => four('fsz.' + f))], 3: [...two('mlc'), ...two('jaw'), ...two('leaf')] }, L1: { 2: ['cross', ...four('g'), ...four('c'), ...FS.flatMap(f => four('fsz.' + f))], 3: four('leaf') } };
   const carry = () => CARRY[mk] || {}, bare = v => String(v ?? '').trim() === '';
-  const mine = () => Object.values(Store.d.reports).filter(x => x.m === mk && x.date), prevRep = () => mine().filter(x => x.id !== rep.id && x.date < (rep.date || '9999')).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (b.at || 0) - (a.at || 0)))[0];
+  const mine = () => Object.values(Store.d.reports).filter(x => x.m === mk && x.date && !x.ext), prevRep = () => mine().filter(x => x.id !== rep.id && x.date < (rep.date || '9999')).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (b.at || 0) - (a.at || 0)))[0];
   function fresh() {                           // 新報告：儀器、人員照上次，連鎖預設通過
     const r = M.blank(mk + '-' + Date.now().toString(36), today()); rep = r; const p = prevRep();
     if (p) (mk === 'L1Y' ? ['insp', 'rev'] : ['meter', 'chamber', 'insp', 'rev', 'ga']).forEach(k => { if (k in r && !bare(p[k])) r[k] = p[k]; });
@@ -318,7 +318,7 @@
   function merge(a, b) { Object.keys(b).forEach(k => { a[k] = a[k] && b[k] && typeof a[k] === 'object' && !Array.isArray(a[k]) ? merge(a[k], b[k]) : b[k]; }); return a; }
 
   function listReps() {
-    const r = Object.values(Store.d.reports).filter(x => x.m === mk).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (b.at || 0) - (a.at || 0)));
+    const r = Object.values(Store.d.reports).filter(x => x.m === mk && !x.ext).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (b.at || 0) - (a.at || 0)));
     if (!r.some(x => x.id === rep.id)) r.unshift(rep);
     $('#rlist').innerHTML = r.map(x => `<option value="${esc(x.id)}">${esc(ymd(x.date) || '沒有日期')}${x.id === rep.id && !Store.d.reports[x.id] ? '（新的）' : x.old ? '（舊資料）' : x.done ? '（已出 PDF）' : ''}</option>`).join('');
     $('#rlist').value = rep.id; $('#rdel').disabled = !Store.d.reports[rep.id];
@@ -650,26 +650,108 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
   }
 
   /* ================= 首頁 ================= */
+  const CT = CTD.DEF, NM = m => NAME[m] || (CT[m] && CT[m].name), YR = { L1Y: 'L1 年度', L2Y: 'L2 年度', CTY: 'CT 年保', BY: 'Brachy 年保' };
   const full = r => merge(MODS[r.m].blank(r.id, ''), JSON.parse(JSON.stringify(r))), calc = r => MODS[r.m].run(full(r), { cals: cals(), base: Store.d.base[r.m] });
-  const every = () => Object.values(Store.d.reports).filter(x => MODS[x.m]).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (b.at || 0) - (a.at || 0)));
-  const stale = r => r.pdf && (r.at || 0) - r.pdf.at > 5000;
+  const every = () => Object.values(Store.d.reports).filter(x => NM(x.m) || YR[x.m]).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (b.at || 0) - (a.at || 0)));
+  const nameOf = m => NM(m) || YR[m], stale = r => r.pdf && !r.ext && (r.at || 0) - r.pdf.at > 5000;
   function state(r) {
+    if (r.ext) return { pct: 100, cls: 'pass', t: '已存 PDF' };
+    if (CT[r.m]) return { pct: r.left ? Math.max(5, 100 - r.left * 3) : 100, cls: r.left ? '' : r.ov === '合格' ? 'pass' : 'fail', t: r.left ? `還有 ${r.left} 格` : r.ov };
     const v = calc(r), all = MODS[r.m].run(MODS[r.m].blank('', r.date), { cals: cals(), base: Store.d.base[r.m] }).left || 1;
     return { pct: Math.round(Math.max(0, 1 - v.left / all) * 100), cls: v.total, t: v.total === 'fail' ? '有項目不合格' : v.left ? `還有 ${v.left} 格` : r.done ? '合格，已出 PDF' : '填完了，還沒出 PDF' };
   }
+  /* 年保什麼時候做：預設是上次再加一年，可以自己改 */
+  const moN = s => { const [y, m] = s.split('-').map(Number); return y * 12 + m - 1; }, addM = (s, n) => { const t = moN(s) + n; return `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, '0')}`; }, ymT = s => `${s.slice(0, 4)} 年 ${+s.slice(5)} 月`;
+  function plans() {
+    const P = Store.d.conf.plan || {}, now = today().slice(0, 7);
+    return Object.keys(YR).map(m => {
+      const l = every().filter(r => r.m === m).map(r => [r, state(r)]), last = (l.find(x => x[1].pct === 100) || [])[0], open = l.find(x => x[1].pct < 100 && (!last || x[0].date > last.date));
+      const lm = last ? last.date.slice(0, 7) : '', due = P[m] && P[m] > lm ? P[m] : lm ? addM(lm, 12) : '', g = due ? moN(due) - moN(now) : NaN;
+      return { m, last, open: open && open[0], ot: open && open[1].t, due, hot: g <= 2, t: !due ? '還沒設定' : g < 0 ? `過了 ${-g} 個月` : g === 0 ? '這個月要做' : `還有 ${g} 個月` };
+    });
+  }
   function drawHome() {
-    const now = today(), R = every(), P = pd && (pd.pid || pd.beams.some(b => b.r.some(x => !bare(x)))) ;
-    const card = (m, n) => { const o = R.filter(r => r.m === m && r.date.slice(0, n) === now.slice(0, n))[0], s = o && state(o);
-      return `<button type="button" class="card" data-go="${m}" data-id="${o ? esc(o.id) : ''}"><b>${NAME[m]}</b><span class="${s ? s.cls : ''}">${s ? s.t : n === 4 ? '今年還沒做' : '這個月還沒做'}</span><i class="pbar"><i style="width:${s ? s.pct : 0}%"></i></i><small>${o ? esc(ymd(o.date)) : ''}</small><em>${o ? (s.pct === 100 ? '打開' : '繼續填') : '開始'}</em></button>`; };
-    const L = R.filter(r => !flt || r.m === flt);
-    $('#v-home').innerHTML = `<h2 class="mon">${now.slice(0, 4)} 年 ${+now.slice(5, 7)} 月</h2><div class="cards">${card('L1', 7)}${card('L2', 7)}${card('L1Y', 4)}<button type="button" class="card" data-go="PD"><b>Point dose</b><span>${P ? '有一筆還沒清空' : '算完直接出 PDF'}</span><small>病人資料不存檔</small><em>${P ? '繼續填' : '開始'}</em></button></div>
-      <section class="pan"><h2><b>所有報告</b><button class="btn sm" id="xls" type="button"${R.length ? '' : ' disabled'}>匯出 Excel</button></h2>
-      <div class="chips" role="group" aria-label="篩選">${[['', '全部'], ['L1', 'L1 月報'], ['L2', 'L2 月報'], ['L1Y', 'L1 年度']].map(([k, t]) => `<button type="button" data-flt="${k}" aria-pressed="${k === flt}">${t}</button>`).join('')}</div>
-      ${L.length ? `<ul class="reps">${L.map(r => { const s = state(r); return `<li><button type="button" data-go="${r.m}" data-id="${esc(r.id)}"><b>${esc(ymd(r.date) || '沒有日期')}</b><span>${NAME[r.m]}</span><span class="${s.cls}">${s.t}</span></button>${r.pdf ? `<button type="button" class="btn sm" data-getpdf="${esc(r.id)}"${stale(r) ? ' title="這份 PDF 之後，報告有再改過"' : ''}>PDF${stale(r) ? '（舊）' : ''}</button>` : '<i></i>'}</li>`; }).join('')}</ul>` : '<p>還沒有報告。</p>'}</section>`;
+    const now = today(), R = every(), P = pd && (pd.pid || pd.beams.some(b => b.r.some(x => !bare(x)))), Y = plans(), hot = Y.filter(y => y.hot);
+    const card = m => { const o = R.filter(r => r.m === m && r.date.slice(0, 7) === now.slice(0, 7))[0], s = o && state(o);
+      return `<button type="button" class="card" data-go="${m}" data-id="${o ? esc(o.id) : ''}"><b>${nameOf(m)}</b><span class="${s ? s.cls : ''}">${s ? s.t : '這個月還沒做'}</span><i class="pbar"><i style="width:${s ? s.pct : 0}%"></i></i><small>${o ? esc(ymd(o.date)) : ''}</small><em>${o ? (s.pct === 100 ? '打開' : '繼續填') : '開始'}</em></button>`; };
+    const yr = y => `<li><b>${YR[y.m]}</b><span class="ls">${y.last ? `上次 ${ymd(y.last.date)}` : '沒有紀錄'}</span><label>預計 <input type="month" data-plan="${y.m}" value="${y.due}" aria-label="${YR[y.m]} 預計月份"></label><span class="gp${y.hot ? ' hot' : ''}">${y.open ? y.ot : y.t}</span>${y.m === 'L2Y' ? '<i class="nof">表單還沒放</i>' : `<button class="btn sm" type="button" data-go="${y.m}" data-id="${y.open ? esc(y.open.id) : 'new'}">${y.open ? '繼續填' : '開始'}</button>`}</li>`;
+    const L = R.filter(r => !flt || (CT[r.m] ? CT[r.m].grp : r.m.slice(0, 2)) === flt), li = r => { const s = state(r); return `<li><button type="button" data-go="${r.m}" data-id="${esc(r.id)}"><b>${esc(ymd(r.date) || '沒有日期')}</b><span>${nameOf(r.m)}</span><span class="${s.cls}">${s.t}</span></button>${r.pdf ? `<button type="button" class="btn sm" data-getpdf="${esc(r.id)}"${stale(r) ? ' title="這份 PDF 之後，報告有再改過"' : ''}>PDF${stale(r) ? '（舊）' : ''}</button>` : '<i></i>'}${r.ext ? `<button type="button" class="del" data-delext="${esc(r.id)}">刪除</button>` : ''}</li>`; };
+    $('#v-home').innerHTML = `<h2 class="mon">${now.slice(0, 4)} 年 ${+now.slice(5, 7)} 月</h2>${hot.length ? `<p class="warn due">${hot.map(y => `<b>${YR[y.m]}</b> 預計 ${ymT(y.due)}，${y.t}`).join('　')}</p>` : ''}
+      <div class="cards">${['L1', 'L2', 'CTM', 'BM'].map(card).join('')}</div>
+      <section class="pan"><h2><b>年度品保</b><small>預計月份可以改，前兩個月開始會在最上面提醒</small><button class="btn sm" id="ics" type="button">加到行事曆</button></h2><ul class="yrs">${Y.map(yr).join('')}</ul></section>
+      <div class="links"><button type="button" data-go="PD"><b>Point dose</b><span>${P ? '有一筆還沒清空' : '算完直接出 PDF，不存病人資料'}</span></button><button type="button" data-go="DOSE"><b>劑量依據</b><span>L1 TG-51、L2 TG-21 的係數怎麼來</span></button></div>
+      <section class="pan"><h2><b>所有報告</b><button class="btn sm" id="put" type="button">放入做好的 PDF</button><button class="btn sm" id="xls" type="button"${R.length ? '' : ' disabled'}>匯出 Excel</button></h2><input id="putf" type="file" accept="application/pdf,.pdf" multiple hidden>
+      <div class="chips" role="group" aria-label="篩選">${[['', '全部'], ['L1', 'L1'], ['L2', 'L2'], ['CT', 'CT'], ['Brachy', 'Brachy']].map(([k, t]) => `<button type="button" data-flt="${k}" aria-pressed="${k === flt}">${t}</button>`).join('')}</div>
+      ${L.length ? `<ul class="reps">${L.map(li).join('')}</ul>` : '<p>還沒有報告。</p>'}</section>`;
   }
   function goTo(m, id) {
-    if (m !== 'PD') want = { id: id || undefined }; const h = m === 'PD' ? 'pointdose' : m.toLowerCase();
+    const r = Store.d.reports[id]; if (r && r.ext) { const b = $(`[data-getpdf="${id}"]`); if (b) b.click(); else alertBox('PDF 還沒上傳完', '請確認網路，等左下角顯示「已存到雲端」再試。'); return; }
+    if (CT[m]) { if (rep) saveNow(); location.href = `ct.html#${m}${id ? '/' + id : ''}`; return; }
+    if (m !== 'PD' && m !== 'DOSE') want = { id: id && id !== 'new' ? id : undefined }; const h = { PD: 'pointdose', DOSE: 'dose' }[m] || m.toLowerCase();
     if (location.hash === '#' + h) show(h); else location.hash = h;
+  }
+  // 行事曆檔：每個年保放在預計月份的 1 號，前兩週提醒
+  function ics() {
+    const N = '\r\n', st = new Date().toISOString().replace(/[-:]|\.\d+/g, ''), e = plans().filter(y => y.due).map(y => { const d = y.due.replace('-', ''); return ['BEGIN:VEVENT', `UID:${y.m}-${d}@linac-qa`, `DTSTAMP:${st}`, `DTSTART;VALUE=DATE:${d}01`, `DTEND;VALUE=DATE:${d}02`, `SUMMARY:${YR[y.m]}（這個月要做）`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${YR[y.m]}`, 'TRIGGER:-P14D', 'END:VALARM', 'END:VEVENT'].join(N); });
+    if (!e.length) return alertBox('還沒有預計月份', '先填年保的預計月份，再加到行事曆。');
+    give('年度品保.ics', new TextEncoder().encode(['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//linac-qa//TW', ...e, 'END:VCALENDAR', ''].join(N)), 'text/calendar');
+  }
+
+  /* ---------- 放入做好的 PDF：同一個網頁印的 CT、Brachy 會讀出數字，其他的只存檔 ---------- */
+  function guess(name, t) {                    // 從內容或檔名認種類與日期
+    const x = t.replace(/\s/g, ''), hd = x.slice(0, 700), yr = /年度|年品質|annual/i.test(name + hd);
+    const m = CTR.kind(x) || (/CT.?SIM/i.test(name) ? (yr ? 'CTY' : 'CTM') : /近接|brachy/i.test(name) ? (yr ? 'BY' : 'BM') : /L1|edge/i.test(name) ? (yr ? 'L1Y' : 'L1') : /L2/i.test(name) ? (yr ? 'L2Y' : 'L2') : /L1|edge/i.test(hd) ? (yr ? 'L1Y' : 'L1') : /L2|synergy/i.test(hd) ? (yr ? 'L2Y' : 'L2') : '');
+    let d = x.match(/日期[:：](20\d{2})[.\/年](\d{1,2})[.\/月](\d{1,2})/); const w = x.match(/日期[:：](1\d{2})年(\d{1,2})月(\d{1,2})日/), a = name.match(/(20\d{2})[.\-_]?(\d{2})[.\-_]?(\d{2})/), b = name.match(/(?:^|\D)(\d{2})(\d{2})(\d{2})(?:\D|$)/);
+    if (!d) d = w ? [0, +w[1] + 1911, w[2], w[3]] : a || (b && [0, '20' + b[1], b[2], b[3]]);
+    const s = d ? `${d[1]}-${String(d[2]).padStart(2, '0')}-${String(d[3]).padStart(2, '0')}` : ''; return { m, date: isNaN(Date.parse(s)) ? '' : s };
+  }
+  async function putPdf(list) {
+    const l = []; ask('<h2>讀取中…</h2><div class="row"><button class="btn" type="button" data-no>取消</button></div>', () => {});
+    for (const f of list) {
+      if (!/\.pdf$/i.test(f.name)) { l.push({ name: f.name, err: '不是 PDF' }); continue; }
+      try {
+        const bytes = new Uint8Array(await f.arrayBuffer()), t = await CTR.lines(await getPdfjs(), bytes), r = CTR.best(t.sets), g = guess(f.name, t.pages.join('\n'));
+        if (r) { const p = every().find(x => x.m === r.m && !x.ext), same = p && p.S.bA0 === r.S.bA0; r.S = { ...(p ? p.S : {}), ...r.S }; if (r.m === 'BM' && !same) r.S.bsrc_dt = ''; }   // 換射源時間沒有印出來，活度一樣才沿用
+        l.push({ name: f.name, bytes, r, m: r ? r.m : g.m, date: r && r.date ? r.date.replace(/\./g, '-') : g.date, c: r && CTR.check(r) });
+      } catch (e) { console.error(e); l.push({ name: f.name, err: '打不開，檔案可能壞了或有密碼' }); }
+    }
+    if (!dlg.open) return; dlg.close(); const good = l.filter(x => !x.err), all = { L1: NAME.L1, L2: NAME.L2, CTM: CT.CTM.name, BM: CT.BM.name, ...YR };
+    if (!good.length) return alertBox('沒有可以放入的檔案', l.map(x => `${x.name}：${x.err}`).join('；'));
+    const okc = x => !x.c.miss.length && !x.c.off.length, note = x => (!x.r ? '只存檔，數字不會進歷次。' : okc(x) ? `讀到 ${x.c.all} 格，重算的結果跟印的一樣。` : `讀到 ${x.c.all - x.c.miss.length} 格${x.c.miss.length ? `，${x.c.miss.length} 格沒讀到` : ''}${x.c.off.length ? '，有數字跟印的結果對不上' : ''}。存進去後請打開看一下。`);
+    const same = (m, d) => every().find(r => r.m === m && r.date === d);
+    const f = ask(`<h2>放入做好的 PDF</h2>${l.map((x, i) => `<div class="putr"><b>${esc(x.name)}</b>${x.err ? `<p class="warn">${esc(x.err)}</p>` : `<div class="row"><select data-pm="${i}" aria-label="種類"${x.r ? ' disabled' : ''}><option value="">選種類</option>${Object.entries(all).map(([k, t]) => `<option value="${k}"${k === x.m ? ' selected' : ''}>${t}</option>`).join('')}</select><input type="date" data-pd="${i}" value="${x.date}" aria-label="日期"></div><p class="tip${x.r && !okc(x) ? ' hotx' : ''}">${note(x)}</p><p class="tip" data-ps="${i}"></p>`}</div>`).join('')}${acts('存進去')}`, () => {
+      good.forEach(x => { const i = l.indexOf(x); x.m = f.querySelector(`[data-pm="${i}"]`).value; x.date = f.querySelector(`[data-pd="${i}"]`).value; });
+      const lack = good.filter(x => !x.m || !x.date); if (lack.length) { lack.forEach(x => { f.querySelector(`[data-ps="${l.indexOf(x)}"]`).textContent = '請選種類和日期。'; }); return false; }
+      good.forEach(savePut);
+    });
+    const tell = () => good.forEach(x => { const i = l.indexOf(x); f.querySelector(`[data-ps="${i}"]`).textContent = same(f.querySelector(`[data-pm="${i}"]`).value, f.querySelector(`[data-pd="${i}"]`).value) ? '這一天已經有一份，只會把 PDF 附上去，不會改原本的數字。' : ''; }); f.addEventListener('input', tell); tell();
+  }
+  function savePut(x) {
+    let o = every().find(r => r.m === x.m && r.date === x.date);
+    if (!o) {
+      o = { id: `${x.m}-${x.date.replace(/-/g, '')}-${Date.now().toString(36).slice(-4)}`, m: x.m, date: x.date, at: Date.now() };
+      if (x.r) { const D = CT[x.m]; x.r.d[D.date] = x.date.replace(/-/g, '.'); Object.assign(o, { d: x.r.d, S: x.r.S, ov: x.r.ov, st: {}, left: x.c.miss.length, insp: x.r.d[D.by] || '', rev: x.r.d[D.rev] || '', from: 'pdf' }); } else o.ext = 1;
+      Store.put('reports', o.id, o);
+    }
+    keepPdf(o.id, { bytes: x.bytes, name: x.name }); drawHome();
+  }
+
+  /* ================= 劑量依據：TG-51、TG-21 ================= */
+  const dz = { L1: '', L2: '' };
+  function drawDose() {
+    const A = Object.entries(Store.d.conf).filter(([k]) => k.startsWith('dose-')).map(([k, v]) => ({ ...v, k })).sort((a, b) => (a.date < b.date ? 1 : -1)), now = today();
+    const cur = (m, k) => { const h = Calc.base(Store.d.base[m], k, now); return h ? num(h.v) : NaN; };
+    const SUB = /^(ND,W|kQ|kecal|R50|I50|Rp|E0|Ez|dref|dmax|Dmax|D5cm|Pion|Ppol|PQgr|Pwall|Prepl|NK|NX|Ngas|Aion|Awall|βwall|CE|Cλ|Fx|Fe)$/, sub = t => (t === "k'R50" ? 'k′<sub>R50</sub>' : SUB.test(t) ? `${t[0]}<sub>${esc(t.slice(1))}</sub>` : esc(t));
+    const row = (d, b, r) => {                 // 有 b 的列，跟月報現在用的基準值比
+      const live = r.b ? b.cols.map(c => cur(d.m, r.b + c)) : [], has = live.some(ok), p = r.d ?? Math.max(...r.v.map(v => (String(v).split('.')[1] || '').length)), dif = i => ok(live[i]) && Math.abs(live[i] - num(r.v[i])) > 1.05 * 10 ** -p, bad = live.some((_, i) => dif(i));
+      return `<tr${r.s ? ' class="big1"' : ''}><th scope="row">${sub(r.t)}${has ? `<small class="${bad ? 'bad' : 'good'}">${bad ? '月報用的不同' : '月報用'}</small>` : ''}</th>${r.v.map((v, i) => `<td>${esc(v)}${dif(i) ? `<small class="bad">月報 ${fix(live[i], p)}</small>` : ''}</td>`).join('')}<td class="hw">${esc(r.how)}</td></tr>`;
+    };
+    const block = (d, b) => `<section class="pan"><h2><b>${esc(b.t)}</b><small>${esc(b.sub)}</small></h2><table class="dz${b.cols.length > 3 ? ' many' : ''}"><colgroup><col style="width:112px">${b.cols.map(() => '<col>').join('')}<col class="hw"></colgroup><thead><tr><th></th>${b.cols.map(c => `<th scope="col">${esc(c)}</th>`).join('')}<th class="hw">怎麼來</th></tr></thead><tbody>${b.rows.map(r => row(d, b, r)).join('')}</tbody></table></section>`;
+    const one = m => {
+      const l = A.filter(d => d.m === m); if (!l.length) return ''; const d = l.find(x => x.k === dz[m]) || l[0], c = [[], []], n = [0, 0]; d.blocks.forEach(b => { const i = n[0] <= n[1] ? 0 : 1; c[i].push(block(d, b)); n[i] += b.rows.length + 3; });
+      return `<div class="dh"><h3>${m}　${esc(d.proto)}</h3>${l.length > 1 ? `<select data-dz="${m}" aria-label="${m} 選日期">${l.map(x => `<option value="${esc(x.k)}"${x.k === d.k ? ' selected' : ''}>${ymd(x.date)}</option>`).join('')}</select>` : ''}</div><section class="pan"><dl class="di">${d.info.map(([k, v]) => `<div><dt>${sub(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${d.note ? `<p class="tip">${esc(d.note)}</p>` : ''}</section><div class="cols c2"><div>${c[0].join('')}</div><div>${c[1].join('')}</div></div>`;
+    };
+    $('#v-dose').innerHTML = `<h2 class="mon">劑量依據</h2>${A.length ? one('L1') + one('L2') : '<p>還沒有資料。</p>'}`;
   }
 
   /* ---------- 匯出 Excel：每台一張結果、一張讀數，一次量測一欄 ---------- */
@@ -677,7 +759,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
     const keep = [mk, M], S = [], v0 = x => (x === undefined || x === null || String(x).trim() === '' ? '' : /^[-+]?\d*\.?\d+$/.test(String(x).trim()) ? Number(x) : String(x));
     try {
       ['L1', 'L2', 'L1Y'].forEach(k => {
-        const R = every().filter(r => r.m === k).reverse().map(full); if (!R.length) return; mk = k; M = MODS[k];
+        const R = every().filter(r => r.m === k && !r.ext).reverse().map(full); if (!R.length) return; mk = k; M = MODS[k];
         const V = R.map(calc), head = n => ['h', n, ...R.map(r => ymd(r.date))], pad = R.map(() => ''), who = [['s', '基本資料', ...pad], ['d', '檢查人員', ...R.map(r => r.insp || '')], ['d', '覆核人員', ...R.map(r => r.rev || '')], ['d', '總評', ...V.map(v => ({ pass: '合格', fail: '不合格' }[v.total] || `還有 ${v.left} 格`))]];
         const res = [head('結果'), ...who]; histRows().forEach(([t, rows]) => { res.push(['s', t, ...pad]); rows.forEach(([n, f, d]) => res.push(['d', n, ...R.map((r, i) => { const x = f(r, V[i]); return typeof x === 'number' ? (ok(x) ? Number(d === undefined ? x : x.toFixed(d)) : '') : v0(x); })])); });
         S.push({ name: `${NAME[k]} 結果`, w: [30, 14], fix: 1, rows: res });
@@ -691,6 +773,11 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
         G.forEach(g => raw.push(['s', g.t, ...pad], ...g.l.map(z => z[1])));
         raw.push(['s', '總評', ...pad], ['d', '總評文字', ...V.map(v => String(v.note || '').replace(/\s*\n\s*/g, ' '))]);
         S.push({ name: `${NAME[k]} 讀數`, w: [40, 14], fix: 1, rows: raw });
+      });
+      Object.keys(CT).forEach(k => {
+        const R = every().filter(r => r.m === k && !r.ext).reverse(); if (!R.length) return; const O = R.map(r => CTD.calc(r)), pad = R.map(() => '');
+        const rows = [['h', '結果', ...R.map(r => ymd(r.date))], ['s', '基本資料', ...pad], ['d', '檢查人員', ...R.map(r => r.insp || '')], ['d', '覆核人員', ...R.map(r => r.rev || '')], ['d', '總評', ...R.map(r => (r.left ? `還有 ${r.left} 格` : r.ov))]];
+        CTD.HIST[k].forEach(([t, l]) => { rows.push(['s', t, ...pad]); l.forEach(([n, f, d]) => rows.push(['d', n, ...R.map((r, i) => { const x = f(r, O[i]); return typeof x === 'number' ? (ok(x) ? Number(x.toFixed(d)) : '') : v0(x); })])); }); S.push({ name: CT[k].name, w: [30, 18], fix: 1, rows });
       });
       [mk, M] = keep; const QT = { ndw: 'ND,W', nk: 'NK', pelec: 'Pelec' };
       S.push({ name: '校正紀錄', w: [10, 18, 14, 10, 14, 12, 14, 26], rows: [['h', '種類', '型號', '序號', '係數', '校正日期', '數值', 'Aion', '報告編號'], ...cals().sort((a, b) => (a.kind + a.sn + a.q + a.date < b.kind + b.sn + b.q + b.date ? -1 : 1)).map(c => ['t', c.kind === 'meter' ? '靜電計' : '游離腔', c.model, String(c.sn), QT[c.q] || c.q, ymd(c.date), v0(c.v), v0(c.aion), c.report || ''])] });
@@ -711,8 +798,8 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
   /* ================= 換頁與事件 ================= */
   const mon = () => ['l1', 'l2', 'l1y'].includes(tab);
   function show(t) {
-    tab = ['l1', 'l2', 'l1y', 'pointdose', 'calibration'].includes(t) ? t : 'home'; document.body.dataset.tab = mon() ? 'fill' : tab; scrollTo(0, 0);
-    $('#v-month').hidden = !mon(); ['home', 'pointdose', 'calibration'].forEach(k => { $('#v-' + k).hidden = k !== tab; });
+    tab = ['l1', 'l2', 'l1y', 'pointdose', 'dose', 'calibration'].includes(t) ? t : 'home'; document.body.dataset.tab = mon() ? 'fill' : tab; scrollTo(0, 0);
+    $('#v-month').hidden = !mon(); ['home', 'pointdose', 'dose', 'calibration'].forEach(k => { $('#v-' + k).hidden = k !== tab; });
     $('#meta').classList.remove('open'); $('#who').setAttribute('aria-expanded', false); if (rep) saveNow(); const w = want; want = null;
     if (mon() && (w || mk !== tab.toUpperCase() || !rep)) {
       mk = tab.toUpperCase(); M = MODS[mk]; Store.ls.set('mk', mk);
@@ -729,6 +816,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
     if (tab === 'pointdose') { if (!pd) newPd(); drawPd(); }
     if (tab === 'calibration') { drawCal(); drawAcct(); }
     if (tab === 'home') drawHome();
+    if (tab === 'dose') drawDose();
   }
 
   document.addEventListener('input', e => {
@@ -748,6 +836,9 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
   document.addEventListener('change', e => {
     const x = e.target;
     if (x.id === 'rlist') { saveNow(); openRep(x.value); }
+    if (x.id === 'putf') { putPdf([...x.files]); x.value = ''; }
+    if (x.dataset.plan) { const p = { ...(Store.d.conf.plan || {}) }; if (x.value) p[x.dataset.plan] = x.value; else delete p[x.dataset.plan]; Store.put('conf', 'plan', p); drawHome(); }
+    if (x.dataset.dz) { dz[x.dataset.dz] = x.value; drawDose(); }
     if (x.id === 'file') { take([...x.files]); x.value = ''; }
     if (x.id === 'pd-sw') { pd.sw = x.checked ? 'Y' : 'N'; paintPd(); }
     if (x.dataset.pick) { A.pick[x.dataset.pick] = x.value; apply(true, false); Store.files.set(rep.id, A); load($('#v-month'), rep); touch(); showFiles(); }
@@ -776,6 +867,9 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
     else if (q.go) goTo(q.go, q.id);
     else if ('flt' in q) { flt = q.flt; drawHome(); $(`[data-flt="${flt}"]`).focus(); }
     else if (q.getpdf) { const s = Store.d.reports[q.getpdf], t = x.textContent; x.disabled = true; x.textContent = '下載中…'; Cloud.files.getPdf(q.getpdf).then(b => give(s.pdf.name, b, 'application/pdf')).then(() => { x.textContent = t; x.disabled = false; }, e => { if (e && e.code === 'declined') { x.textContent = t; x.disabled = false; return; } x.textContent = '再按一次'; x.disabled = false; }); }
+    else if (x.id === 'put') $('#putf').click();
+    else if (x.id === 'ics') ics();
+    else if (q.delext) ask(`<h2>刪除這份 PDF？</h2><p>${esc(ymd(Store.d.reports[q.delext].date))} 的 ${nameOf(Store.d.reports[q.delext].m)}。刪除後不能復原。</p>${acts('刪除')}`, () => { Store.files.del(q.delext); Store.del('reports', q.delext); drawHome(); });
     else if (x.id === 'xls') { try { give(`加速器QA_${today().replace(/-/g, '')}.xlsx`, exportXls(), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); } catch (e) { console.error(e); alertBox('Excel 沒有產生', '資料都還在，請再按一次。'); } }
     else if (x.id === 'signout') { const n = Store.unsent; ask(`<h2>登出？</h2><p>${n ? `還有 ${n} 筆沒傳到雲端，現在登出會不見。請先連上網路等它存好。` : '這台電腦上暫存的資料會清掉，雲端的不受影響。'}</p>${acts(n ? '還是要登出' : '登出')}`, () => { Cloud.signOut(); }); }
     else if (q.allow) { x.disabled = true; Cloud.allow(q.allow).then(refresh, () => { x.disabled = false; alertBox('沒有成功', '請確認網路後再按一次。'); }); }
@@ -806,7 +900,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
     if (n) { n.focus(); if (n.select && n.type !== 'date') n.select(); }
   });
   const drop = $('#drop');
-  ['dragover', 'drop'].forEach(k => window.addEventListener(k, e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); if (mon()) panel(true); drop.classList.toggle('over', k === 'dragover' && mon()); if (k === 'drop' && mon()) take([...e.dataTransfer.files]); } }));
+  ['dragover', 'drop'].forEach(k => window.addEventListener(k, e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); if (mon()) panel(true); drop.classList.toggle('over', k === 'dragover' && mon()); if (k === 'drop' && mon()) take([...e.dataTransfer.files]); if (k === 'drop' && tab === 'home') putPdf([...e.dataTransfer.files]); } }));
   window.addEventListener('dragleave', e => { if (!e.relatedTarget) drop.classList.remove('over'); });
   window.addEventListener('hashchange', () => show(location.hash.slice(1)));
   window.addEventListener('pagehide', () => { if (rep) saveNow(); });
@@ -814,7 +908,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
 
   /* ================= 開始 ================= */
   function first() {                           // 開最近一份還沒出 PDF 的；都出過就開新的
-    const r = Object.values(Store.d.reports).filter(x => x.m === mk && !x.done && !x.old).sort((a, b) => (b.at || 0) - (a.at || 0))[0];
+    const r = Object.values(Store.d.reports).filter(x => x.m === mk && !x.done && !x.old && !x.ext).sort((a, b) => (b.at || 0) - (a.at || 0))[0];
     openRep(r && r.id);
   }
   function boot(h) {
