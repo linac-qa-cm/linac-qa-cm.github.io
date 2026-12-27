@@ -38,6 +38,8 @@
   const seg = (key, n, t, sub, rows, c = '') => `<tbody${key ? ` id="s-${key}"` : ''}><tr class="seg"><th colspan="${n + 1}">${c ? st(c) : ''}<b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</th></tr>${rows}</tbody>`;
   // cols：i 是輸入格、o 是只看的格；手機上 o 縮窄，讓數字放得下
   const tbl = (head, body, first = 92, down = '', cols = '') => `<table${down ? ` data-down="${down}"` : ''}${cols ? ' class="tight"' : ''}><colgroup><col style="width:${first}px">${[...cols].map(c => `<col class="${c}">`).join('')}</colgroup>${head}${body}</table>`;
+  // 劑量頁一個項目一張卡；同一欄的卡包在 data-down 裡，Enter 會跨卡往下走
+  const card = (head, w, key, n, t, sub, rows, c, more = '', after = '') => `<section class="pan"${key ? ` id="s-${key}"` : ''}><h2><b>${t}</b><small>${sub}</small>${st(c)}</h2>${tbl(head, `<tbody>${rows}</tbody>${more}`, w)}${after}</section>`;
   const pan = (inner, c = '') => `<div class="pan${c ? ' ' + c : ''}">${inner}</div>`;
   const sec = (key, t, sub, body, c = '', act = '') => `<section class="pan${c ? ' ' + c : ''}" id="s-${key}"><h2><b>${t}</b><small>${sub}</small>${act}${st(key)}</h2>${body}</section>`;
   const out0 = k => `<output data-o="b.${k}"></output> mm`;
@@ -126,10 +128,10 @@
     const vn = VK.map(k => `G${k.slice(0, -2)} ${k.slice(-2)}`);
     return [
       `<section class="pan" id="s-a1">${kit(F)}</section><div class="cols c2">` +
-      pan(tbl(hd(PH, 'X-ray'), seg('', 2, 'A2-1 輸出劑量', 'SAD 100，FS 10×10，100 MU，±2%', dose(PH, 'Cλ'), 'a1|6X,10X') +
-        seg('a5', 2, 'A2-5 軸劑量', 'SAD 100，FS 10×10，±2%', outs('5 cm (C) 平均', 'avg.', PH) + `<tr><th scope="row">Depth <i>mm</i></th><td colspan="2" class="say">150</td></tr><tr><th scope="row">Add</th><td colspan="2" class="say"><b>${L2.ADD15[0]}</b> <i>${L2.ADD15[1]}</i></td></tr>` + reads(F, 'p15', PH, '15 cm') + outs('Average', 'p15a.', PH, 'sub') + bases('L2 reference', 'pdd_', PH) + outs('ratio', 'pr.', PH) + outs('Error <i>%</i>', 'pe.', PH, 'res'), 'a5'), 96, 'seg')) +
-      pan(tbl(hd(EL, 'Electron'), seg('', 3, 'A2-4 輸出劑量', 'SSD 100，FS 10×10，100 MU，±2%', dose(EL, 'CE'), 'a1|6E,9E,12E') +
-        seg('a6', 3, 'A2-6 d80', 'SSD 100，FS 10×10，±2% 或 ±2 mm', bases('Depth <i>mm</i>', 'd80_', EL) + tr('Add <i>mm</i>', EL.map(e => `<td class="mix"><output data-o="a80.${e}"></output>${bt('plate_' + e, 'L2')}</td>`)) + reads(F, 'd80', EL, 'd80') + outs('Average', 'da1.', EL, 'sub') + bases('L2 reference', 'r80_', EL) + outs('ratio', 'dr1.', EL) + outs('Error <i>%</i>', 'de1.', EL, 'res'), 'a6') + extra(F, EL, 'L2'), 96, 'col')) + '</div>',
+      '<div data-down="seg">' + card(hd(PH, 'X-ray'), 96, '', 2, 'A2-1 輸出劑量', 'SAD 100，FS 10×10，100 MU，±2%', dose(PH, 'Cλ'), 'a1|6X,10X') +
+        card(hd(PH, 'X-ray'), 96, 'a5', 2, 'A2-5 軸劑量', 'SAD 100，FS 10×10，±2%', outs('5 cm (C) 平均', 'avg.', PH) + `<tr><th scope="row">Depth <i>mm</i></th><td colspan="2" class="say">150</td></tr><tr><th scope="row">Add</th><td colspan="2" class="say"><b>${L2.ADD15[0]}</b> <i>${L2.ADD15[1]}</i></td></tr>` + reads(F, 'p15', PH, '15 cm') + outs('Average', 'p15a.', PH, 'sub') + bases('L2 reference', 'pdd_', PH) + outs('ratio', 'pr.', PH) + outs('Error <i>%</i>', 'pe.', PH, 'res'), 'a5') + '</div>' +
+      '<div data-down="col">' + card(hd(EL, 'Electron'), 96, '', 3, 'A2-4 輸出劑量', 'SSD 100，FS 10×10，100 MU，±2%', dose(EL, 'CE'), 'a1|6E,9E,12E') +
+        card(hd(EL, 'Electron'), 96, 'a6', 3, 'A2-6 d80', 'SSD 100，FS 10×10，±2% 或 ±2 mm', bases('Depth <i>mm</i>', 'd80_', EL) + tr('Add <i>mm</i>', EL.map(e => `<td class="mix"><output data-o="a80.${e}"></output>${bt('plate_' + e, 'L2')}</td>`)) + reads(F, 'd80', EL, 'd80') + outs('Average', 'da1.', EL, 'sub') + bases('L2 reference', 'r80_', EL) + outs('ratio', 'dr1.', EL) + outs('Error <i>%</i>', 'de1.', EL, 'res'), 'a6', extra(F, EL, 'L2')) + '</div></div>',
 
       sec('a7', 'A2-7 ~ A2-10 平坦性、對稱性', 'SSD 100 cm，FS 20×20。電子 ±3%，光子平坦性 ±2%、對稱性 ±3%', '', 'bare', pick('讀 BeamAdjust PDF')) + flats(F, 'L2', E, { '6X': '6X<small>10 cm</small>', '10X': '10X<small>10 cm</small>', '6E': `6E<small>${out0('dep_6E')}</small>`, '9E': `9E<small>${out0('dep_9E')}</small>`, '12E': `12E<small>${out0('dep_12E')}</small>` }),
 
@@ -153,11 +155,11 @@
     const co = [['dd', '%dd(10)x', PH], ['i50', 'I<sub>50</sub> <i>cm</i>', EL], ['kecal', 'k<sub>ecal</sub>', EL], ['pgr', 'P<sub>Q,gr</sub>', EL], ['pion', 'P<sub>ion</sub>', E], ['ppol', 'P<sub>pol</sub>', E]];
     return [
       `<section class="pan" id="s-a1">${kit(F)}<ol class="how"><li>使用 solid water phantom，底下疊 10 cm</li><li>偏壓 300 V、100 MU、FS 10×10</li><li>Photon：D<sub>5cm</sub>（100 MU）= Reading × CF × meter corr. factor × C<sub>tp</sub> ÷ Solid to Water Factor ÷ TPR<br>Electron：D<sub>dmax</sub>（100 MU）= Reading × CF × meter corr. factor × C<sub>tp</sub> ÷ Solid to Water Factor ÷ PDD(d<sub>ref</sub>)</li></ol></section><div class="cols c2">` +
-      pan(tbl(hd(PH, 'Photon'), seg('', 3, 'A2-1 輸出劑量', 'SAD 100，FS 10×10，±2%', dep(PH.map(() => say('100')), PH.map(() => say('10'))) + top(PH) + bases('TPR(I5/I10)', 'tpr_', PH, D) + tail(PH, 'D5cm'), 'a1|6X,10X,6FFF') +
-        seg('a5', 3, 'A2-5 TPR15/5', 'SAD 100，FS 10×10，±2%', dep(PH.map(() => say('50')), PH.map(() => say('5'))) + reads(F, 'i5', PH, '5 cm') + outs('Average', 'i5a.', PH, 'sub') + outs('10 cm 平均', 'avg.', PH) + bases('TPR(I15/I10)', 'ir_', PH, D) + bases('L1 reference', 'tref_', PH, D) + outs('Measure', 'tm.', PH) + outs('Error', 'te.', PH, 'res'), 'a5'), 100, 'seg')) +
-      pan(tbl(hd(EL, 'Electron'), seg('', 2, 'A2-4 輸出劑量', 'SSD 100，FS 15×15，±2%', dep(['13', '20'].map(say), ['1.3', '2'].map(say)) + top(EL) + tail(EL, 'Dmax'), 'a1|6E,9E') +
-        seg('a6', 2, 'A2-6 d80', 'SSD 100，FS 15×15，±2% 或 ±2 mm', dep(EL.map(e => bas('d80_' + e, D)), EL.map(e => out('stk80.' + e))) + reads(F, 'd80', EL, 'd80') + outs('Average', 'da1.', EL, 'sub') + bases('reference', 'r80_', EL, D) + outs('ratio', 'dr1.', EL) + outs('Error <i>%</i>', 'de1.', EL, 'res'), 'a6') + extra(F, EL, D), 100, 'col') +
-        `<details><summary>CF 用到的係數（TG-51）</summary>${tbl(hd(E), '<tbody>' + co.map(([k, t, es]) => tr(t, E.map(e => (es.includes(e) ? bas(`${k}_${e}`, D) : say('NA'))))).join('') + '</tbody>', 76)}</details>`) + '</div>',
+      '<div data-down="seg">' + card(hd(PH, 'Photon'), 100, '', 3, 'A2-1 輸出劑量', 'SAD 100，FS 10×10，±2%', dep(PH.map(() => say('100')), PH.map(() => say('10'))) + top(PH) + bases('TPR(I5/I10)', 'tpr_', PH, D) + tail(PH, 'D5cm'), 'a1|6X,10X,6FFF') +
+        card(hd(PH, 'Photon'), 100, 'a5', 3, 'A2-5 TPR15/5', 'SAD 100，FS 10×10，±2%', dep(PH.map(() => say('50')), PH.map(() => say('5'))) + reads(F, 'i5', PH, '5 cm') + outs('Average', 'i5a.', PH, 'sub') + outs('10 cm 平均', 'avg.', PH) + bases('TPR(I15/I10)', 'ir_', PH, D) + bases('L1 reference', 'tref_', PH, D) + outs('Measure', 'tm.', PH) + outs('Error', 'te.', PH, 'res'), 'a5') + '</div>' +
+      '<div data-down="col">' + card(hd(EL, 'Electron'), 100, '', 2, 'A2-4 輸出劑量', 'SSD 100，FS 15×15，±2%', dep(['13', '20'].map(say), ['1.3', '2'].map(say)) + top(EL) + tail(EL, 'Dmax'), 'a1|6E,9E') +
+        card(hd(EL, 'Electron'), 100, 'a6', 2, 'A2-6 d80', 'SSD 100，FS 15×15，±2% 或 ±2 mm', dep(EL.map(e => bas('d80_' + e, D)), EL.map(e => out('stk80.' + e))) + reads(F, 'd80', EL, 'd80') + outs('Average', 'da1.', EL, 'sub') + bases('reference', 'r80_', EL, D) + outs('ratio', 'dr1.', EL) + outs('Error <i>%</i>', 'de1.', EL, 'res'), 'a6', extra(F, EL, D),
+        `<details><summary>CF 用到的係數（TG-51）</summary>${tbl(hd(E), '<tbody>' + co.map(([k, t, es]) => tr(t, E.map(e => (es.includes(e) ? bas(`${k}_${e}`, D) : say('NA'))))).join('') + '</tbody>', 76)}</details>`) + '</div></div>',
 
       sec('a7', 'A2-7 ~ A2-10 平坦性、對稱性', 'SSD 100 cm，FS 20×20。電子 ±3%，光子平坦性 ±2%、對稱性 ±3%', `<p class="how">基準值 No phantom ${bt('flatdate', D)}（表單上紫色）</p>`, 'bare', pick('讀 .mcc 或 BeamAdjust PDF')) + flats(F, D, FE, { '6X': '6X<small>10 cm</small>', '10X': '10X<small>10 cm</small>', '6FFF': '6FFF<small>3 cm</small>', '8FFF': '6FFF<small>8 cm</small>', '6E': '6E<small>1.3 cm</small>', '9E': '9E<small>2.0 cm</small>' }),
 
@@ -627,6 +629,9 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
   async function give(name, bytes, type) {
     const blob = new Blob([bytes], { type });
     if (DL) return DL.save({ filename: name, data: blob });
+    if (navigator.standalone && navigator.canShare) {   // 從 iPhone 桌面圖示打開時，用分享選單存檔
+      const f = new File([blob], name, { type }); if (navigator.canShare({ files: [f] })) { try { return await navigator.share({ files: [f] }); } catch (e) { if (e.name === 'AbortError') throw Object.assign(new Error('declined'), { code: 'declined' }); } }
+    }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
   }
   async function saveFile() {
@@ -770,7 +775,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
     else if ('kit' in q) { x.closest('.shut').classList.remove('shut'); $(`#${mk.toLowerCase()}-T`).focus(); }
     else if (q.go) goTo(q.go, q.id);
     else if ('flt' in q) { flt = q.flt; drawHome(); $(`[data-flt="${flt}"]`).focus(); }
-    else if (q.getpdf) { const s = Store.d.reports[q.getpdf], t = x.textContent; x.disabled = true; x.textContent = '下載中…'; Cloud.files.getPdf(q.getpdf).then(b => give(s.pdf.name, b, 'application/pdf')).then(() => { x.textContent = t; x.disabled = false; }, () => { x.textContent = '再按一次'; x.disabled = false; }); }
+    else if (q.getpdf) { const s = Store.d.reports[q.getpdf], t = x.textContent; x.disabled = true; x.textContent = '下載中…'; Cloud.files.getPdf(q.getpdf).then(b => give(s.pdf.name, b, 'application/pdf')).then(() => { x.textContent = t; x.disabled = false; }, e => { if (e && e.code === 'declined') { x.textContent = t; x.disabled = false; return; } x.textContent = '再按一次'; x.disabled = false; }); }
     else if (x.id === 'xls') { try { give(`加速器QA_${today().replace(/-/g, '')}.xlsx`, exportXls(), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); } catch (e) { console.error(e); alertBox('Excel 沒有產生', '資料都還在，請再按一次。'); } }
     else if (x.id === 'signout') { const n = Store.unsent; ask(`<h2>登出？</h2><p>${n ? `還有 ${n} 筆沒傳到雲端，現在登出會不見。請先連上網路等它存好。` : '這台電腦上暫存的資料會清掉，雲端的不受影響。'}</p>${acts(n ? '還是要登出' : '登出')}`, () => { Cloud.signOut(); }); }
     else if (q.allow) { x.disabled = true; Cloud.allow(q.allow).then(refresh, () => { x.disabled = false; alertBox('沒有成功', '請確認網路後再按一次。'); }); }
@@ -786,14 +791,14 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
     const x = e.target; if (x.tagName !== 'INPUT' || !x.dataset.f || e.isComposing) return;
     const dy = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (dy && x.closest('td')) {              // 上下鍵：同一欄的上一格、下一格
-      const c = x.closest('td').cellIndex, col = [...x.closest('table').rows].map(r => r.cells[c] && r.cells[c].querySelector('input:not(:disabled)')).filter(i => i && i.offsetParent), t = col[col.indexOf(x) + dy];
+      const c = x.closest('td').cellIndex, col = [...(x.closest('[data-down]') || x.closest('table')).querySelectorAll('tr')].map(r => r.cells[c] && r.cells[c].querySelector('input:not(:disabled)')).filter(i => i && i.offsetParent), t = col[col.indexOf(x) + dy];
       if (t) { e.preventDefault(); t.focus(); t.select(); } return;
     }
     if (e.key !== 'Enter') return;
     e.preventDefault();
-    const rt = x.closest('[data-form]'), all = $$('input[data-f]:not([type=radio]):not(:disabled)', x.closest('.pg') || rt).filter(i => i.offsetParent && (i === x || !i.classList.contains('txt') && !i.classList.contains('same'))), t = x.closest('table'); let list = all;
-    if (t && t.hasAttribute('data-down')) {
-      const bs = [...t.tBodies], seq = t.dataset.down === 'seg', pos = i => { const b = i.closest('tbody'); return [i.closest('td').cellIndex, i.closest('tr').rowIndex, seq ? bs.indexOf(b) : b.id === 'x80' ? 1 : 0]; }, inT = all.filter(i => t.contains(i)).sort((a, b) => { const p = pos(a), q = pos(b); return p[2] - q[2] || p[0] - q[0] || p[1] - q[1]; });
+    const rt = x.closest('[data-form]'), all = $$('input[data-f]:not([type=radio]):not(:disabled)', x.closest('.pg') || rt).filter(i => i.offsetParent && (i === x || !i.classList.contains('txt') && !i.classList.contains('same'))), t = x.closest('[data-down]'); let list = all;
+    if (t) {
+      const bs = $$('tbody', t), rs = $$('tr', t), seq = t.dataset.down === 'seg', pos = i => { const b = i.closest('tbody'); return [i.closest('td').cellIndex, rs.indexOf(i.closest('tr')), seq ? bs.indexOf(b) : b.id === 'x80' ? 1 : 0]; }, inT = all.filter(i => t.contains(i)).sort((a, b) => { const p = pos(a), q = pos(b); return p[2] - q[2] || p[0] - q[0] || p[1] - q[1]; });
       const at = all.indexOf(all.find(i => t.contains(i))); list = [...all.slice(0, at), ...inT, ...all.slice(at + inT.length)];
     }
     let n = list[list.indexOf(x) + 1];

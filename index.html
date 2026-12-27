@@ -4,9 +4,13 @@
 <meta charset="utf-8">
 <title>加速器 QA</title>
 <meta name="robots" content="noindex,nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self' blob: data: https://avxvecsvjzuiicupxrgm.supabase.co wss://avxvecsvjzuiicupxrgm.supabase.co; worker-src 'self' blob:; base-uri 'none'; form-action 'none'">
-<link rel="icon" href="icon.svg">
-<link rel="apple-touch-icon" href="icon.png">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self' blob: data: https://avxvecsvjzuiicupxrgm.supabase.co wss://avxvecsvjzuiicupxrgm.supabase.co; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-touch.png">
+<link rel="manifest" href="app.webmanifest">
+<meta name="apple-mobile-web-app-title" content="加速器 QA">
+<meta name="theme-color" content="#1f3a5f">
 <meta name="claude:search" content="直線加速器每月品保報告的填寫工具：輸入量測讀數後自動算劑量、誤差和合不合格，拖入 BeamAdjust 與光照野 PDF 會自動填表，最後合併成一份 PDF。另有 Point dose 計算頁，以及游離腔、靜電計的校正紀錄與基準值。藍字是每次要填的，綠字是參數。Linac monthly QA report, point dose calculator, TG-21, TG-51.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
@@ -47,7 +51,7 @@ main{max-width:1240px;margin:0 auto;padding:10px 14px 60px}
 #meta input:hover{background:var(--bg)}
 #total{font-size:14px;font-weight:700;padding:3px 10px;border-radius:12px;background:var(--bg);color:var(--mute);white-space:nowrap}
 #total.pass{color:#fff;background:light-dark(#157044,#1d6b45)}#total.fail{color:#fff;background:light-dark(#b3201f,#94302d)}
-#who{display:none;font-size:20px;line-height:1}#who.hot{color:var(--warn)}#ttl{font-size:16px;white-space:nowrap}.back{display:none}.acts{display:flex;gap:2px 4px;align-items:center}
+#who{display:none;font-size:20px;line-height:1}#who.hot{color:var(--warn)}#ttl{font-size:16px;white-space:nowrap}.back,.pdfm{display:none}.acts{display:flex;gap:2px 4px;align-items:center}
 .btn{min-height:30px;padding:3px 12px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);cursor:pointer;white-space:nowrap}
 .btn:hover{border-color:var(--link);color:var(--link)}
 .btn.main{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:700}
@@ -72,6 +76,7 @@ main{max-width:1240px;margin:0 auto;padding:10px 14px 60px}
 #steps span:empty{display:none}
 #steps .pass span{background:none;color:var(--ok);font-size:15px;font-weight:700}
 #steps .fail span{background:light-dark(#b3201f,#94302d);color:#fff;font-weight:700}
+[data-down]>.pan:not(:last-child){margin-bottom:14px}
 .turn{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
 
 /* 面板 */
@@ -220,7 +225,7 @@ html{scroll-padding-top:46px}
 .bar{height:48px;padding:0 12px;gap:12px}.bar h1{flex:1;font-size:16px}.bar nav{display:none}.gear{display:grid;place-items:center;height:44px;padding:0 4px}body:not([data-tab=home]) .bar{display:none}.top .back{display:grid;place-items:center;font-size:30px;line-height:1;width:34px;height:40px;margin:-4px 0 0 -6px;color:var(--ink);text-decoration:none}body[data-tab=pointdose] .back.only,body[data-tab=calibration] .back.only{display:inline-block;padding:8px 4px 10px;font-size:16px;color:var(--link);text-decoration:none}
 .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.card{padding:12px}.reps li{grid-template-columns:minmax(0,1fr) auto}.reps li>i{display:none}.reps li>button:first-child{grid-template-columns:86px 64px 1fr;gap:6px;font-size:13.5px}
 main{padding:8px 8px 60px}
-.top{gap:6px;flex-wrap:wrap}#v-month .top>.grow{display:block}.top .btn.main{margin-left:auto}tr.seg small{display:block!important;font-size:12px;margin-top:1px}.pan h2{flex-wrap:wrap}.pan h2>b{flex:1 1 36%}.pan h2 small{order:9;flex:1 0 100%}small output{font-size:inherit!important}td input{width:calc(100% - 4px);padding:0}.tight col:first-child{width:42px!important}.tight col.o{width:42px}.tight td output,.tight .bs{font-size:14px;padding:0}.tight tbody th{padding-right:0;font-size:12.5px}#steps b:not(.sh){display:none}#steps .sh{display:inline}#who{display:block;padding:3px 10px}#ttl{font-size:15px}#total{padding:3px 8px;font-size:13px}#rlist{max-width:128px}#rlist,#total{flex:none}.acts{grid-column:1/-1;gap:8px}.acts .btn{flex:1;border-color:var(--rule)}
+.top{gap:6px;flex-wrap:wrap}#v-month .top>.grow{display:block}.top .btn.main{margin-left:auto}tr.seg small{display:block!important;font-size:12px;margin-top:1px}.pan h2{flex-wrap:wrap}.pan h2>b{flex:1 1 36%}.pan h2 small{order:9;flex:1 0 100%}small output{font-size:inherit!important}td input{width:calc(100% - 4px);padding:0}.tight col:first-child{width:42px!important}.tight col.o{width:42px}.tight td output,.tight .bs{font-size:14px;padding:0}.tight tbody th{padding-right:0;font-size:12.5px}#steps b:not(.sh){display:none}#steps .sh{display:inline}#who{display:block;padding:3px 10px}#ttl{font-size:15px}#total{padding:3px 8px;font-size:13px}#rlist{max-width:128px}#rlist,#total{flex:none}.pdfd{display:none}.pdfm{display:block;flex:1 0 100%!important}.acts{grid-column:1/-1;gap:8px;flex-wrap:wrap}.acts .btn{flex:1;border-color:var(--rule)}
 #meta{display:none;order:9;flex:1 0 100%;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:8px 10px;gap:8px}#meta.open{display:grid;grid-template-columns:1.35fr 1fr 1fr}#meta label{display:grid}#meta input,#meta input[type=date],[data-m=L1Y] #m-insp{width:100%;height:36px;padding:0 2px}
 #steps{margin:0 -8px 8px;padding:0 4px}#steps button{flex:1 0 auto;justify-content:center;padding:0 5px;gap:3px;font-size:14px}#steps span{min-width:16px;padding:0 4px}#steps .pass span{min-width:0;padding:0}
 .pan{padding:8px;margin-bottom:8px;border-radius:6px}.pan.bare{padding:4px 2px 0}
@@ -253,9 +258,10 @@ td input,output,.bs,.say{font-size:14.5px}
   <div id="v-month">
     <div class="top">
       <a class="back" href="#home" aria-label="回首頁">‹</a><b id="ttl"></b><select id="rlist" aria-label="選報告"></select>
-      <div id="meta"><label>檢查日期<input type="date" data-f="date" id="m-date"></label><label>檢查<span id="inspbox"></span></label><label>覆核<select data-f="rev" id="m-rev" aria-label="覆核人員"></select></label><span class="acts"><button class="btn" id="fbtn" type="button" aria-expanded="false" aria-controls="drop">附件</button><button class="btn ic" id="rnew" type="button">開新的</button><button class="btn ic" id="rdel" type="button">刪除</button></span></div>
+      <div id="meta"><label>檢查日期<input type="date" data-f="date" id="m-date"></label><label>檢查<span id="inspbox"></span></label><label>覆核<select data-f="rev" id="m-rev" aria-label="覆核人員"></select></label><span class="acts"><button class="btn main pdfm" data-pdf="mo" type="button">產生 PDF</button><button class="btn" id="fbtn" type="button" aria-expanded="false" aria-controls="drop">附件</button><button class="btn ic" id="rnew" type="button">開新的</button><button class="btn ic" id="rdel" type="button">刪除</button></span></div>
       <span class="grow"></span>
       <span id="total" role="status"></span>
+      <button class="btn main pdfd" data-pdf="mo" type="button">產生 PDF</button>
       <button class="btn ic" id="who" type="button" aria-expanded="false" aria-controls="meta" aria-label="日期、人員、附件">⋯</button>
     </div>
     <div id="drop" hidden>
@@ -279,19 +285,19 @@ td input,output,.bs,.say{font-size:14.5px}
 <datalist id="p-insp"></datalist>
 <div id="gate" hidden></div>
 
-<script src="lib/supabase.js?v=1"></script>
-<script src="js/cloud.js?v=1"></script>
-<script src="js/calc.js?v=1"></script>
-<script src="js/l2.js?v=1"></script>
-<script src="js/l1.js?v=1"></script>
-<script src="js/l1y.js?v=1"></script>
-<script src="js/pd.js?v=1"></script>
-<script src="js/mcc.js?v=1"></script>
-<script src="js/forms.js?v=1"></script>
-<script src="js/readpdf.js?v=1"></script>
-<script src="js/pdfout.js?v=1"></script>
-<script src="js/excel.js?v=1"></script>
-<script src="js/store.js?v=1"></script>
-<script src="js/app.js?v=1"></script>
+<script src="lib/supabase.js?v=2"></script>
+<script src="js/cloud.js?v=2"></script>
+<script src="js/calc.js?v=2"></script>
+<script src="js/l2.js?v=2"></script>
+<script src="js/l1.js?v=2"></script>
+<script src="js/l1y.js?v=2"></script>
+<script src="js/pd.js?v=2"></script>
+<script src="js/mcc.js?v=2"></script>
+<script src="js/forms.js?v=2"></script>
+<script src="js/readpdf.js?v=2"></script>
+<script src="js/pdfout.js?v=2"></script>
+<script src="js/excel.js?v=2"></script>
+<script src="js/store.js?v=2"></script>
+<script src="js/app.js?v=2"></script>
 </body>
 </html>
