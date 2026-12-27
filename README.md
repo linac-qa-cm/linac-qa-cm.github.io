@@ -1,1 +1,5 @@
-# linac-qa-cm.github.io
+# 加速器 QA
+
+直線加速器月報、年度品保與 Point dose 的填寫工具。
+
+這裡只有網頁程式，沒有任何量測資料。資料存在 Supabase，用 Google 登入並經過同意後才看得到。

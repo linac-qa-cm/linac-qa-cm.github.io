@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>加速器 QA</title>
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self' blob: data: https://avxvecsvjzuiicupxrgm.supabase.co wss://avxvecsvjzuiicupxrgm.supabase.co; worker-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="claude:search" content="直線加速器每月品保報告的填寫工具：輸入量測讀數後自動算劑量、誤差和合不合格，拖入 BeamAdjust 與光照野 PDF 會自動填表，最後合併成一份 PDF。另有 Point dose 計算頁，以及游離腔、靜電計的校正紀錄與基準值。藍字是每次要填的，綠字是參數。Linac monthly QA report, point dose calculator, TG-21, TG-51.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;
+--page:light-dark(#eef1f4,#0e141b);--bg:light-dark(#fff,#161e27);--ink:light-dark(#1a2530,#e4eaf0);--mute:light-dark(#5a6673,#9dabb8);--line:light-dark(#dde2e8,#2b3642);--rule:light-dark(#b8c2cc,#46535f);--soft:light-dark(#f5f7f9,#1c2630);
+--navy:light-dark(#1f3a5f,#16304f);--link:light-dark(#1b559c,#8fbcf2);--hand:light-dark(#0a4fb5,#8ec0ff);--in:light-dark(#eaf2fd,#1d3047);--done:light-dark(#f8fbff,#18222d);--par:light-dark(#157044,#74d3a0);
+--ok:light-dark(#157044,#74d3a0);--no:light-dark(#b3201f,#ff9a92);--nobg:light-dark(#fdeae8,#482021);--warn:light-dark(#8a4b00,#ffc56b);--warnbg:light-dark(#fff3df,#3a2c14);--h:28px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding-top:52px}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.45 "Noto Sans TC","Microsoft JhengHei","PingFang TC","Noto Sans CJK TC",sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+h1,h2,h3,p,ul{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+sub{line-height:0}i{font-style:normal;font-weight:400;color:var(--mute);font-size:.86em}
+:focus-visible{outline:2px solid var(--link);outline-offset:1px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* 上方列 */
+.bar{background:var(--navy);color:#fff;padding:0 max(14px,calc((100vw - 1212px)/2));display:flex;align-items:center;gap:0 18px;height:42px}
+.bar h1{font-size:15px;font-weight:700;white-space:nowrap}
+.bar nav{display:flex;flex:1;overflow-x:auto;scrollbar-width:none;height:100%}
+.bar nav a{flex:none;display:flex;align-items:center;color:#c9d7e6;text-decoration:none;padding:0 12px;border-bottom:3px solid transparent;border-top:3px solid transparent}
+.bar nav a[aria-current]{color:#fff;font-weight:700;border-bottom-color:#fff}
+.bar nav a:focus-visible{outline-color:#fff;outline-offset:-3px}
+#sync{color:#c9d7e6;font-size:12.5px;white-space:nowrap}
+main{max-width:1240px;margin:0 auto;padding:10px 14px 60px}
+
+/* 報告列：選報告、日期、人員、總評、PDF 一行 */
+.top{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-bottom:8px}
+.top select,.top input:not([type=radio]){height:30px;border:1px solid transparent;border-radius:5px;background:transparent;padding:0 6px}
+.top select{border-color:var(--rule);background:var(--bg);font-weight:700}
+#meta{display:flex;flex-wrap:wrap;gap:2px 12px;color:var(--mute);font-size:13px}
+#meta label{display:flex;align-items:center;gap:2px}
+#meta select{background:none;border-color:transparent;border-bottom-color:var(--rule);border-radius:0;font-weight:400;font-size:14px;color:var(--ink);padding:0 2px}
+#meta input{color:var(--ink);font-size:14px;width:84px;border-bottom:1px solid var(--rule);border-radius:0}
+#meta input[type=date]{width:128px}[data-m=L1Y] #m-insp{width:158px}
+#meta input:hover{background:var(--bg)}
+#total{font-size:14px;font-weight:700;padding:3px 10px;border-radius:12px;background:var(--bg);color:var(--mute);white-space:nowrap}
+#total.pass{color:#fff;background:light-dark(#157044,#1d6b45)}#total.fail{color:#fff;background:light-dark(#b3201f,#94302d)}
+#who{display:none;font-size:20px;line-height:1}#who.hot{color:var(--warn)}#ttl{font-size:16px;white-space:nowrap}.back{display:none}.acts{display:flex;gap:2px 4px;align-items:center}
+.btn{min-height:30px;padding:3px 12px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--link);color:var(--link)}
+.btn.main{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:700}
+.btn.main:hover{color:#fff;filter:brightness(1.18)}
+.btn.sm{min-height:26px;padding:1px 10px;font-size:13px}
+.btn.hot{border-color:var(--warn);color:var(--warn);font-weight:700}
+.btn[disabled]{opacity:.5;cursor:default}
+.btn.ic{border-color:transparent;background:none;padding:3px 8px;color:var(--mute)}.btn.ic:hover{color:var(--link)}
+.row{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+.grow{flex:1}
+.warn{background:var(--warnbg);color:var(--warn);padding:5px 10px;border-radius:5px;margin-top:6px}
+.tip,.how{font-size:13px;color:var(--mute);margin-top:6px}.tip:empty{display:none}
+#pullmsg:not(:empty){margin:0 0 8px}
+
+/* 分頁 */
+#steps{position:sticky;top:0;z-index:5;background:var(--page);display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--rule);margin-bottom:10px}
+#steps button{border:0;border-bottom:3px solid transparent;background:none;padding:0 16px;height:38px;font-size:15px;cursor:pointer;color:var(--mute);display:flex;align-items:center;gap:7px;white-space:nowrap}
+#steps button:hover{color:var(--ink)}
+#steps button[aria-selected=true]{color:var(--ink);font-weight:700;border-color:var(--navy);border-bottom-color:light-dark(#1f3a5f,#8fbcf2)}
+#steps button:focus-visible{outline-offset:-3px}
+#steps span{font-size:12px;line-height:18px;min-width:18px;padding:0 5px;border-radius:9px;background:var(--line);color:var(--ink);text-align:center;font-weight:400}
+#steps span:empty{display:none}
+#steps .pass span{background:none;color:var(--ok);font-size:15px;font-weight:700}
+#steps .fail span{background:light-dark(#b3201f,#94302d);color:#fff;font-weight:700}
+.turn{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+
+/* 面板 */
+.pan{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:10px 12px;margin-bottom:10px}
+.pan.bare{background:none;border:0;padding:6px 2px 0;margin-bottom:6px}
+.cols{display:grid;gap:0 10px;grid-template-columns:minmax(0,1fr);align-items:start}
+@media(min-width:820px){.c2{grid-template-columns:repeat(2,minmax(0,1fr))}.c3{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.pan h2{display:flex;gap:0 10px;align-items:center;font-size:15px;font-weight:400;margin-bottom:6px}
+.pan h2>b{font-weight:700;flex:none}.pan h2 .btn,.pan h2 .st{flex:none}.pan h2 small{font-size:13px;color:var(--mute)}
+.pan h2 .btn{margin-left:auto}
+.pan h3{font-size:14px;margin-bottom:4px}
+.st{margin-left:auto;font-size:13px;font-weight:400;color:var(--mute);white-space:nowrap}
+.st.pass{color:var(--ok);font-weight:700}.st.fail{color:var(--no);font-weight:700}
+.pan h2 .btn+.st{margin-left:4px}.bare .how{margin-top:0}
+.fd{display:grid;gap:1px;align-content:start;font-size:12.5px;color:var(--mute)}
+.fd input,.fd select,.box,.pick{height:30px;border:1px solid var(--rule);border-radius:5px;padding:0 8px;background:var(--bg);color:var(--ink);font-size:14px;width:100%}
+.fd small{font-size:12px;min-height:0}
+.box{width:92px;text-align:center;color:var(--hand)}
+.fd input,#note{color:var(--hand)}
+.fd input:placeholder-shown,.box:placeholder-shown{background:var(--in)}
+.kit{display:grid;gap:6px 12px;grid-template-columns:1.5fr 1.5fr .7fr 1fr .6fr}
+.pair{display:flex}.pair input{border-radius:5px 0 0 5px}.pair select{width:78px;flex:none;border-left:0;border-radius:0 5px 5px 0;padding:0 2px}
+.ctp{font-size:17px;font-weight:700;color:var(--ink);line-height:30px}
+.flds{display:grid;gap:8px 12px;grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}.all{grid-column:1/-1}
+
+/* 表格：只留橫線。藍字手動輸入、綠字參數、黑字自動算，跟原本 Excel 的顏色一樣 */
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;table-layout:fixed}
+th,td{height:var(--h);padding:0;text-align:center;border-bottom:1px solid var(--line);font-weight:400}
+thead th{color:var(--mute);font-size:13px;line-height:1.25;border-bottom-color:var(--rule)}
+thead th:first-child{text-align:left}
+thead th:not(:first-child){font-weight:700;color:var(--ink)}
+table[data-down] thead tr:first-child:last-child th{position:sticky;top:39px;background:var(--bg);z-index:2;box-shadow:0 1px 0 var(--rule)}
+thead tr+tr th,thead tr+tr th:not(:first-child),thead tr+tr th:first-child{text-align:center;font-weight:400;color:var(--mute);font-size:12.5px}
+tbody th{text-align:left;color:var(--mute);font-size:13px;line-height:1.2;padding-right:4px}
+tbody th small{display:block;font-size:11px}
+tr:last-child>td,tr:last-child>th{border-bottom-color:transparent}
+.seg th{color:var(--ink);background:var(--soft);padding:3px 8px;height:26px;border-bottom-color:var(--line)}
+.seg th>b{margin-right:8px;font-size:14px}.seg small{display:inline!important;font-size:12px!important;color:var(--mute)}.seg .st{float:right}
+tbody+tbody .seg th{border-top:1px solid var(--rule)}
+.gl{border-left:1px solid var(--rule)}
+td input{display:block;width:calc(100% - 6px);margin:0 auto;height:calc(var(--h) - 5px);border:0;border-radius:4px;background:var(--done);color:var(--hand);text-align:center;padding:0 2px}
+td input:placeholder-shown{background:var(--in)}
+td input::placeholder,.box::placeholder{color:var(--mute);opacity:1}
+td input.last:placeholder-shown,.box.last:placeholder-shown{background:none;box-shadow:inset 0 0 0 1px var(--line)}
+td input.same,output.ghost{color:var(--mute)}
+ol.how{padding-left:1.5em;line-height:1.6;margin:6px 0 0}.hh{margin-top:6px}ol.how li::marker{content:"(" counter(list-item) ") "}
+.lastmsg{font-size:13px;color:var(--mute)}.lastmsg:not(:empty){margin-bottom:8px}
+.cf{margin-right:auto}.cf.go{border-color:var(--link);color:var(--link);font-weight:700}
+.hh{margin-bottom:8px;font-size:13px;color:var(--mute)}
+.ht th,.ht td{height:26px;font-size:13.5px}.ht small{display:block;font-size:11px;font-weight:400;color:var(--mute);line-height:1.2}.ht thead th{height:36px}.ht .lk{padding:0;text-align:center;width:100%;text-decoration:none;font-size:13px}.ht .now{font-weight:700}.ht .par{color:var(--par)}.ht .big{background:var(--warnbg);color:var(--warn);font-weight:700}
+#steps b{font-weight:inherit}#steps .sh{display:none}
+td input:hover{box-shadow:inset 0 0 0 1px var(--rule)}
+td input:focus{outline:2px solid var(--link);outline-offset:-2px;background:var(--bg)}
+td input.txt{text-align:left;padding:0 6px}
+td input:disabled{background:none;box-shadow:none}
+.bs{border:0;background:none;color:var(--par);cursor:pointer;padding:0 4px;height:calc(var(--h) - 1px)}
+td>.bs{width:100%}.mix .bs{width:auto;min-width:26px}.mix output{margin-right:2px}
+.bs:hover{text-decoration:underline;background:var(--soft)}
+.say{color:var(--ink)}.say b{letter-spacing:.02em}
+.sub td,.sub th{background:none}.sub output{font-weight:700}
+.res output{font-weight:700}
+input.err{box-shadow:inset 0 0 0 2px var(--no)!important}
+.bad,td.bad output{color:var(--no)}
+td.bad{background:var(--nobg)}td.bad input{background:none}
+td.note{font-size:12px;line-height:1.3;padding:3px;color:var(--warn)}td.note.good{color:var(--ok)}
+.maxi{text-align:right;font-size:13px;color:var(--mute);margin-top:4px}.maxi b{color:var(--ink);font-size:14px;margin:0 8px}
+.mx{margin-left:auto;font-size:13px;color:var(--mute)}.mx b{color:var(--ink);font-size:14px!important}.mx+.st{margin-left:6px}
+.cols .kit{grid-template-columns:repeat(6,1fr)}.cols .kit>*{grid-column:span 2}.cols .kit>.k2,.cols .kit>:nth-child(4){grid-column:span 3}.cols .kit>:nth-child(5){grid-column:span 1}.cols .ctp{font-size:15px}
+.maxi+table{margin-top:4px}
+.line{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:4px 0}
+.line+.line{border-top:1px solid var(--line)}
+.yn{display:inline-flex;border:1px solid var(--rule);border-radius:5px;overflow:hidden;background:var(--bg);flex:none}
+.yn label{padding:0 11px;height:28px;display:flex;align-items:center;cursor:pointer;border-left:1px solid var(--line);color:var(--mute)}
+.yn label:first-child{border-left:0}
+.yn label:has(:checked){background:var(--navy);color:#fff;font-weight:700}
+.yn label:has(:focus-visible){outline:2px solid var(--link);outline-offset:-2px}
+.yn input{position:absolute;opacity:0;width:1px;height:1px}
+summary{cursor:pointer;color:var(--link);padding:6px 0 2px;font-size:13px}
+#note{width:100%;min-height:76px;border:1px solid var(--rule);border-radius:5px;background:var(--bg);padding:8px 10px;line-height:1.65;resize:vertical;display:block}
+.sum{list-style:none;padding:0;display:grid;gap:0 24px;grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
+.sum button{display:flex;gap:10px;width:100%;align-items:center;min-height:30px;border:0;border-bottom:1px solid var(--line);background:none;cursor:pointer;padding:0;text-align:left}
+.sum button:hover{color:var(--link)}.sum b{width:84px;flex:none}
+.key{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:12.5px;color:var(--mute);margin-top:12px}.key b{font-weight:700;margin-right:3px}
+
+/* 附件 */
+#drop{border:1px dashed var(--rule);border-radius:7px;padding:8px 12px;margin-bottom:10px;background:var(--bg)}
+#drop.over{border-color:var(--link);background:var(--in)}
+#files{list-style:none;padding:0;max-height:180px;overflow-y:auto}
+#files li{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;padding:3px 0}
+#files .grow{overflow-wrap:anywhere}
+#v-month:not([data-m=L1]) .only1,#v-month[data-m=L1Y] .onlym,#v-month:not([data-m=L1Y]) .onlyy{display:none}
+
+/* Point dose */
+.pan.res{display:flex;flex-wrap:wrap;gap:4px 22px;align-items:baseline}
+.res>b{font-size:28px;line-height:1.15}.res .lab{color:var(--mute)}
+.res .pass{color:var(--ok);font-weight:700;font-size:16px}.res .fail{color:var(--no);font-weight:700;font-size:16px}
+.res label{margin-left:auto}.res .box{width:52px;margin:0 4px}
+.facts{display:flex;flex-wrap:wrap;gap:2px 16px;align-items:center;margin-top:8px;color:var(--mute);font-size:13px}.facts output{color:var(--ink);font-weight:700}.facts .bs{font-weight:700}.facts label{display:flex;align-items:center;gap:5px}
+.del{border:0;background:none;color:var(--no);cursor:pointer;min-height:26px;width:100%;font-size:13px}
+.plain td{padding:3px 6px}
+.away{margin-left:8px;color:var(--warn);font-size:13px}
+.calt .c1{width:180px}.calt .c3{width:130px}.calt .c4{width:112px}.calt .c5{width:84px}
+
+/* 首頁 */
+.mon{font-size:20px;margin:6px 2px 10px}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.card{display:grid;gap:4px;align-content:start;text-align:left;border:1px solid var(--line);border-radius:9px;background:var(--bg);padding:14px;cursor:pointer;grid-template-rows:auto auto 6px 20px auto}
+.card:hover{border-color:var(--link)}.card>b{font-size:17px}.card>span{color:var(--mute)}.card>small{color:var(--mute);font-size:13px;grid-row:4}
+.card em{grid-row:5;font-style:normal;font-weight:700;color:#fff;background:var(--navy);border-radius:6px;text-align:center;line-height:36px;margin-top:6px}
+.pbar{height:4px;border-radius:2px;background:var(--line);overflow:hidden;display:block;align-self:center}.pbar i{display:block;height:100%;background:light-dark(#1b559c,#8fbcf2)}
+.card .pass,.reps .pass{color:var(--ok);font-weight:700}.card .fail,.reps .fail{color:var(--no);font-weight:700}
+.chips{display:flex;gap:6px;margin-bottom:4px;overflow-x:auto;scrollbar-width:none}.chips button{flex:none;border:1px solid var(--line);background:none;border-radius:16px;padding:3px 13px;min-height:30px;cursor:pointer;color:var(--mute)}.chips [aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:700}
+.reps{list-style:none;padding:0}.reps li{display:grid;grid-template-columns:minmax(0,1fr) 92px;align-items:center;gap:8px;border-top:1px solid var(--line)}.reps li:first-child{border:0}
+.reps li>button:first-child{display:grid;grid-template-columns:110px 90px 1fr;gap:8px;align-items:center;min-height:42px;border:0;background:none;text-align:left;cursor:pointer;padding:0}.reps li>button:first-child:hover{color:var(--link)}.reps span{color:var(--mute)}
+/* 儀器收成一行 */
+.kitline{display:none;gap:8px;align-items:center}.kitline>span{flex:1;display:flex;flex-wrap:wrap;gap:0 16px}.kitline>span>span{white-space:nowrap}.shut>.kitline{display:flex}.shut>.kit{display:none}
+.mailto{margin-left:8px;color:var(--mute);font-size:13px}
+/* 登入 */
+#gate{position:fixed;inset:0;z-index:50;background:var(--page);display:grid;place-items:center;padding:20px}.locked{overflow:hidden}
+.gbox{width:min(360px,100%);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:26px 22px;display:grid;gap:14px;text-align:center}.gbox h1{font-size:20px}.gbox p{overflow-wrap:anywhere}.btn.big{min-height:46px;font-size:16px}
+.gear{display:none;color:#fff;text-decoration:none}
+/* 筆電：選單放左邊 */
+@media(min-width:1100px){body{padding-left:150px}.bar{position:fixed;inset:0 auto 0 0;width:150px;height:auto;flex-direction:column;align-items:stretch;padding:14px 0;gap:10px}.bar h1{padding:0 16px;font-size:16px}.bar nav{flex-direction:column;height:auto}.bar nav a{height:40px;padding:0 16px;border:0;border-left:3px solid transparent}.bar nav a[aria-current]{border-left-color:#fff;background:rgb(255 255 255/.12)}.bar nav a[href="#calibration"]{margin-top:auto}#sync{padding:0 16px;white-space:normal}}
+@media(pointer:coarse){.reps li>button:first-child{min-height:48px}.chips button{min-height:36px}.card em{line-height:42px}}
+
+/* 對話框與 PDF 預覽 */
+dialog{border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);padding:16px 18px;width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
+dialog::backdrop{background:rgb(8 14 22/.5)}
+dialog h2{font-size:17px;margin-bottom:8px}
+dialog .row{justify-content:flex-end;margin-top:12px}
+dialog form{display:grid;gap:10px}
+dialog ul{padding-left:1.3em}
+.lk{border:0;background:none;color:var(--link);text-decoration:underline;cursor:pointer;padding:3px 0;text-align:left}
+#pv{width:min(900px,calc(100vw - 24px));height:calc(100dvh - 24px);padding:0;overflow:hidden}
+#pv[open]{display:flex;flex-direction:column}
+#pv header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}
+#pv header b{overflow-wrap:anywhere}
+#pages{flex:1;overflow:auto;background:light-dark(#8b949e,#05090d);padding:14px;display:grid;gap:14px;justify-items:center;align-content:start}
+#pages canvas{background:#fff;max-width:100%;height:auto;display:block}
+
+/* 手機與觸控：格子夠大、字不會讓畫面自動放大，不用左右捲 */
+@media(pointer:coarse){:root{--h:38px}tbody tr:not(:has(input)){--h:28px}table[data-down] thead tr:first-child:last-child th{top:45px}.btn{min-height:38px}.btn.sm{min-height:34px}.yn label{height:36px}td input,.fd input,.fd select,.box,.top select,.top input,#note{font-size:16px!important}.fd input,.fd select,.box,.top select{height:38px!important}.sum button{min-height:42px}#steps button{height:44px}.ctp{line-height:38px}.seg th{height:30px}}
+@media(max-width:819px){
+html{scroll-padding-top:46px}
+.bar{height:48px;padding:0 12px;gap:12px}.bar h1{flex:1;font-size:16px}.bar nav{display:none}.gear{display:grid;place-items:center;height:44px;padding:0 4px}body:not([data-tab=home]) .bar{display:none}.top .back{display:grid;place-items:center;font-size:30px;line-height:1;width:34px;height:40px;margin:-4px 0 0 -6px;color:var(--ink);text-decoration:none}body[data-tab=pointdose] .back.only,body[data-tab=calibration] .back.only{display:inline-block;padding:8px 4px 10px;font-size:16px;color:var(--link);text-decoration:none}
+.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.card{padding:12px}.reps li{grid-template-columns:minmax(0,1fr) auto}.reps li>i{display:none}.reps li>button:first-child{grid-template-columns:86px 64px 1fr;gap:6px;font-size:13.5px}
+main{padding:8px 8px 60px}
+.top{gap:6px;flex-wrap:wrap}#v-month .top>.grow{display:block}.top .btn.main{margin-left:auto}tr.seg small{display:block!important;font-size:12px;margin-top:1px}.pan h2{flex-wrap:wrap}.pan h2>b{flex:1 1 36%}.pan h2 small{order:9;flex:1 0 100%}small output{font-size:inherit!important}td input{width:calc(100% - 4px);padding:0}.tight col:first-child{width:42px!important}.tight col.o{width:42px}.tight td output,.tight .bs{font-size:14px;padding:0}.tight tbody th{padding-right:0;font-size:12.5px}#steps b:not(.sh){display:none}#steps .sh{display:inline}#who{display:block;padding:3px 10px}#ttl{font-size:15px}#total{padding:3px 8px;font-size:13px}#rlist{max-width:128px}#rlist,#total{flex:none}.acts{grid-column:1/-1;gap:8px}.acts .btn{flex:1;border-color:var(--rule)}
+#meta{display:none;order:9;flex:1 0 100%;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:8px 10px;gap:8px}#meta.open{display:grid;grid-template-columns:1.35fr 1fr 1fr}#meta label{display:grid}#meta input,#meta input[type=date],[data-m=L1Y] #m-insp{width:100%;height:36px;padding:0 2px}
+#steps{margin:0 -8px 8px;padding:0 4px}#steps button{flex:1 0 auto;justify-content:center;padding:0 5px;gap:3px;font-size:14px}#steps span{min-width:16px;padding:0 4px}#steps .pass span{min-width:0;padding:0}
+.pan{padding:8px;margin-bottom:8px;border-radius:6px}.pan.bare{padding:4px 2px 0}
+.kit{grid-template-columns:repeat(6,1fr)}.kit>.k2{grid-column:span 3}.kit>*{grid-column:span 2}.kit>:nth-child(4){grid-column:span 3}.kit>:nth-child(5){grid-column:span 1}.ctp{font-size:15px}
+td input,output,.bs,.say{font-size:14.5px}
+.stack thead{display:none}.stack colgroup{display:none}.stack,.stack tbody{display:block}.stack tr{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 6px;padding:8px 0;border-bottom:1px solid var(--rule)}
+.stack td{display:block;border:0;height:auto}.stack td[data-h]::before{content:attr(data-h);display:block;font-size:12px;color:var(--mute);line-height:1.5}.stack .nm{grid-column:span 3}.stack .rm{order:0}.stack tr:last-child{border:0}
+.stack .nm+td{grid-column:1}
+.sum{grid-template-columns:1fr}
+.calt .w{display:none}.calt td,.calt th{padding:4px 2px;font-size:13px}.calt .c1{width:34%}.calt .c3{width:26%}.calt .c4{width:24%}.calt .c5{width:16%}.calt td:nth-child(3){font-size:11.5px;padding:4px 0}.fd small{font-size:11.5px;letter-spacing:-.2px}
+}
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1>加速器 QA</h1>
+  <nav aria-label="頁面">
+    <a href="#home">首頁</a><a href="#l1">L1 月報</a><a href="#l2">L2 月報</a><a href="#l1y">L1 年度</a><a href="#pointdose">Point dose</a><a href="#calibration">校正與設定</a>
+  </nav>
+  <p id="sync" role="status">連線中…</p>
+  <a class="gear" href="#calibration">設定</a>
+</header>
+
+<main>
+  <p class="warn" id="sync2" role="alert" hidden></p>
+  <a class="back only" href="#home">‹ 首頁</a>
+  <!-- 首頁 -->
+  <div id="v-home"></div>
+  <!-- 月報，L1、L2 共用 -->
+  <div id="v-month">
+    <div class="top">
+      <a class="back" href="#home" aria-label="回首頁">‹</a><b id="ttl"></b><select id="rlist" aria-label="選報告"></select>
+      <div id="meta"><label>檢查日期<input type="date" data-f="date" id="m-date"></label><label>檢查<span id="inspbox"></span></label><label>覆核<select data-f="rev" id="m-rev" aria-label="覆核人員"></select></label><span class="acts"><button class="btn" id="fbtn" type="button" aria-expanded="false" aria-controls="drop">附件</button><button class="btn ic" id="rnew" type="button">開新的</button><button class="btn ic" id="rdel" type="button">刪除</button></span></div>
+      <span class="grow"></span>
+      <span id="total" role="status"></span>
+      <button class="btn ic" id="who" type="button" aria-expanded="false" aria-controls="meta" aria-label="日期、人員、附件">⋯</button>
+    </div>
+    <div id="drop" hidden>
+      <div class="row"><p class="grow"><span class="onlym">把 BeamAdjust PDF<span class="only1">、.mcc 原檔</span>和光照野報告 PDF 拖到畫面上任何地方，數字自動填好，也會接在月報後面。</span><span class="onlyy">把 PDF 拖到畫面上任何地方，會接在年度品保後面。</span></p>
+      <button class="btn sm" id="choose" type="button">選檔案</button><input id="file" type="file" accept="application/pdf,.pdf" multiple hidden></div>
+      <ul id="files"></ul><div id="fmsg"></div>
+    </div>
+    <p class="tip" id="pullmsg"></p>
+    <div id="steps" role="tablist" aria-label="分頁"></div>
+    <div id="form"></div>
+    <p class="key"><span><b style="color:var(--hand)">藍字</b>手動輸入</span><span><b style="color:var(--par)">綠字</b>參數，按一下可以改</span><span><b>黑字</b>自動計算</span></p>
+  </div>
+  <!-- Point dose -->
+  <div id="v-pointdose" hidden></div>
+  <!-- 校正與設定 -->
+  <div id="v-calibration" hidden></div>
+</main>
+
+<dialog id="dlg"></dialog>
+<dialog id="pv" aria-label="PDF 預覽"><header><b class="grow" id="pvname"></b><button class="btn main" id="pvsave" type="button">下載 PDF</button><button class="btn" id="pvclose" type="button">關閉</button></header><div id="pages"></div></dialog>
+<datalist id="p-insp"></datalist>
+<div id="gate" hidden></div>
+
+<script src="lib/supabase.js?v=1"></script>
+<script src="js/cloud.js?v=1"></script>
+<script src="js/calc.js?v=1"></script>
+<script src="js/l2.js?v=1"></script>
+<script src="js/l1.js?v=1"></script>
+<script src="js/l1y.js?v=1"></script>
+<script src="js/pd.js?v=1"></script>
+<script src="js/mcc.js?v=1"></script>
+<script src="js/forms.js?v=1"></script>
+<script src="js/readpdf.js?v=1"></script>
+<script src="js/pdfout.js?v=1"></script>
+<script src="js/excel.js?v=1"></script>
+<script src="js/store.js?v=1"></script>
+<script src="js/app.js?v=1"></script>
+</body>
+</html>

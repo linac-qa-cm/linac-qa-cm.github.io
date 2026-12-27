@@ -1,0 +1,834 @@
+/* 畫面：填表、拖檔、校正紀錄、產生 PDF */
+(function () {
+  'use strict';
+  const { num, ok, fix } = Calc;
+  const { JAW, FS, FS2, VK, ANG } = L2;
+  const MODS = { L1: L1M, L2, L1Y }, BASES = { L1: L1M.BASE, L2: L2.BASE, L1Y: L1Y.BASE };
+  const steps = document.querySelector('#steps'); let pg = 0;      // 月報、年報分成幾個分頁，pg 是目前這頁
+  let mk = 'L2', M = L2;                       // 目前開的是哪一台的月報
+  const HERE = document.currentScript.src;
+  const $ = s => document.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ymd = d => String(d || '').replace(/-/g, '.');
+  const today = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
+  const get = (o, p) => p.split('.').reduce((a, k) => (a === undefined || a === null ? a : a[k]), o);
+  const set = (o, p, v) => { const k = p.split('.'), l = k.pop(); k.reduce((a, x) => a[x], o)[l] = v; };
+  const cals = () => Object.values(Store.d.cal), org = () => Store.d.conf.org || {};
+
+  const NAME = { L1: 'L1 月報', L2: 'L2 月報', L1Y: 'L1 年度' };
+  let want = null, flt = '';                   // want：首頁指定要開哪一份
+  let undo = null, more = false, tab = 'l2', rep = null, last = {}, vm = null, pd = null, pv = null, A = { files: [], pick: {} }, DL = null, timer = 0, orgTimer = 0, changed = false;
+
+  const ND = 'N<sub>D,W</sub>', NK = 'N<sub>K</sub>', NG = 'N<sub>gas</sub>', PEL = 'P<sub>elec</sub>', AI = 'A<sub>ion</sub>';
+
+  /* ================= 共用小零件 ================= */
+  const id = (fm, f) => `${fm}-${f.replace(/\./g, '-')}`;
+  const tidy = s => String(s).replace(/<small>[^<]*<output[\s\S]*?<\/small>/g, '').replace(/<small>(.*?)<\/small>/g, ' $1').replace(/<[^>]+>/g, '');   // 給讀螢幕的名稱，不要有標籤
+  const inp = (fm, f, lab, ph = ' ') => `<td><input data-f="${f}" id="${id(fm, f)}" data-n inputmode="decimal" autocomplete="off" placeholder="${ph}" aria-label="${esc(tidy(lab))}"></td>`;
+  const txt = (fm, f, lab, ph) => `<td><input data-f="${f}" id="${id(fm, f)}" autocomplete="off" placeholder="${ph}" aria-label="${esc(tidy(lab))}"></td>`;
+  const one = (fm, f, lab, ph = ' ', n = 1) => txt(fm, f, lab, ph).replace(/<\/?td>/g, '').replace('<input', `<input class="box"${n ? ' data-n inputmode="decimal"' : ''}`);
+  const out = (k, u = '') => `<td><output data-o="${k}"></output>${u}</td>`;
+  const bt = (k, doc) => `<button type="button" class="bs" data-b="${k}" data-doc="${doc}"></button>`;
+  const bas = (k, doc = 'L2') => `<td>${bt(k, doc)}</td>`;
+  const say = t => `<td class="say">${t}</td>`;
+  const tr = (h, cells, c = '') => `<tr${c ? ` class="${c}"` : ''}><th scope="row">${h}</th>${cells.join('')}</tr>`;
+  const hd = (a, t = '') => `<thead><tr><th>${t}</th>${a.map(x => `<th scope="col">${x}</th>`).join('')}</tr></thead>`;
+  const st = s => `<span class="st" data-st="${s}"></span>`;
+  // 一個表可以分成好幾段（例如 5 cm、15 cm），段落標題寫擺位
+  const seg = (key, n, t, sub, rows, c = '') => `<tbody${key ? ` id="s-${key}"` : ''}><tr class="seg"><th colspan="${n + 1}">${c ? st(c) : ''}<b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</th></tr>${rows}</tbody>`;
+  // cols：i 是輸入格、o 是只看的格；手機上 o 縮窄，讓數字放得下
+  const tbl = (head, body, first = 92, down = '', cols = '') => `<table${down ? ` data-down="${down}"` : ''}${cols ? ' class="tight"' : ''}><colgroup><col style="width:${first}px">${[...cols].map(c => `<col class="${c}">`).join('')}</colgroup>${head}${body}</table>`;
+  const pan = (inner, c = '') => `<div class="pan${c ? ' ' + c : ''}">${inner}</div>`;
+  const sec = (key, t, sub, body, c = '', act = '') => `<section class="pan${c ? ' ' + c : ''}" id="s-${key}"><h2><b>${t}</b><small>${sub}</small>${act}${st(key)}</h2>${body}</section>`;
+  const out0 = k => `<output data-o="b.${k}"></output> mm`;
+  const maxi = (k, sign) => `<p class="maxi">最大誤差<b><output data-o="${k}"></output> mm</b><span data-tip="${k}"></span></p>`;
+  const yn = (f, a) => `<span class="yn">${a.map(([v, t]) => `<label><input type="radio" name="r-${f}" id="${mk.toLowerCase()}-${f}-${v}" data-f="${f}" value="${v}">${t}</label>`).join('')}</span>`;
+  const line = (t, x) => `<div class="line"><span>${t}</span>${x}</div>`;
+
+  // 儀器與溫壓：月報與 Point dose 共用
+  const kit = fm => `<p class="kitline"><span></span><button class="btn sm" type="button" data-kit>修改</button></p><div class="kit">
+    <label class="fd k2">靜電計<select data-f="meter" id="${fm}-meter"></select><small data-k="meter"></small></label>
+    <label class="fd k2">游離腔<select data-f="chamber" id="${fm}-chamber"></select><small data-k="chamber"></small></label>
+    <label class="fd">溫度 °C<input data-f="T" id="${fm}-T" data-n inputmode="decimal" autocomplete="off" placeholder=" "><small class="bad" data-tip="T"></small></label>
+    <label class="fd">氣壓<span class="pair"><input data-f="P" id="${fm}-P" data-n inputmode="decimal" autocomplete="off" placeholder=" " aria-label="氣壓"><select data-f="Pu" id="${fm}-Pu" aria-label="氣壓單位"><option>mmHg</option><option>hPa</option></select></span><small class="bad" data-tip="P"></small></label>
+    <div class="fd"><span>C<sub>tp</sub></span><output class="ctp" data-o="ctp"></output></div></div>`;
+
+  const NICK = { 80261: '舊', 82638: '新' }, nick = sn => (NICK[sn] ? NICK[sn] + ' ' : '');   // 兩台靜電計的叫法
+  function fillSel(el, kind, cur, m1) {
+    const m = new Map(); cals().filter(c => c.kind === kind).forEach(c => m.set(c.sn, c.model));
+    if (cur && !m.has(cur)) m.set(cur, '');
+    const want = ['<option value="">請選擇</option>', ...[...m].sort().map(([s, t]) => `<option value="${esc(s)}"${gone(s, kind, m1) && s !== cur ? ' disabled' : ''}>${esc(NICK[s] ? `${NICK[s]} ${s}` : t ? t + ' ' + s : s)}${gone(s, kind, m1) ? '（送校中）' : ''}</option>`)].join('');
+    if (el.dataset.html !== want) { el.innerHTML = want; el.dataset.html = want; }
+    el.value = cur || '';
+  }
+
+  // 送校：org.out[序號] 是還在等哪幾種係數的報告；等到了才能再選
+  const out1 = sn => (org().out || {})[sn] || [], qOf = (kind, m) => (kind === 'meter' ? 'pelec' : m === 'L2' ? 'nk' : 'ndw');
+  const gone = (sn, kind, m) => out1(sn).includes(qOf(kind, m));
+  function setOut(sn, list) { const o = { ...org(), out: { ...(org().out || {}) } }; if (list.length) o.out[sn] = list; else delete o.out[sn]; Store.put('conf', 'org', o); }
+  // 新報告預設的儀器在送校，就換成還能用的那一支；有好幾支就留白讓人選
+  function usable1(sn, kind, m) {
+    if (!sn || !gone(sn, kind, m)) return sn; const q = qOf(kind, m), l = [...new Set(cals().filter(c => c.q === q && !gone(c.sn, kind, m)).map(c => c.sn))];
+    return l.length === 1 ? l[0] : '';
+  }
+  // 把計算結果寫回畫面；不重畫輸入格，打字不會被打斷
+  function paint(rt, state, r, bad) {
+    $$('[data-o]', rt).forEach(x => { x.textContent = r.o[x.dataset.o] ?? ''; const td = x.closest('td'); if (td) td.classList.toggle('bad', !!bad[x.dataset.o]); });
+    $$('[data-tip]', rt).forEach(x => { x.textContent = r.tip[x.dataset.tip] || ''; });
+    $$('[data-b]', rt).forEach(x => { const [n, d] = BASES[x.dataset.doc][x.dataset.b], h = Calc.base(Store.d.base[x.dataset.doc], x.dataset.b, state.date);
+      x.textContent = h ? (d ? fix(num(h.v), d) : h.v === '' ? '—' : h.v) : '—'; x.title = `${n}，按一下修改`; x.setAttribute('aria-label', `${n}，目前 ${x.textContent}，按一下修改`); });
+    $$('[data-n]', rt).forEach(x => { const bd = x.value.trim() !== '' && !ok(num(x.value)); x.classList.toggle('err', bd); const td = x.closest('td'); if (td) td.classList.toggle('bad', !!bad[x.dataset.f]); });
+    const me = r.info ? r.info.meter : r.meter, ck = r.info ? r.info.chamber : r.chamber;
+    $$('[data-k]', rt).forEach(x => {
+      const k = x.dataset.k, c = k === 'meter' ? me : ck;
+      x.classList.toggle('bad', !!r.tip[k]);
+      x.innerHTML = r.tip[k] ? esc(r.tip[k]) : !c ? '' : (k === 'meter' ? esc(`${fix(num(c.v), 4)}${c.rng ? `（${c.rng}）` : ''}，${ymd(c.date)}`) : `${c.q === 'nk' ? `${NG} ${esc(r.o.ngas || r.o.fac)}` : `${ND} ${fix(num(c.v), 3)}`}，${esc(ymd(c.date))}`);
+    });
+  }
+  const ppl = k => org()[k] || org().people || [];      // insps 檢查人員、revs 覆核人員
+  function fillPpl(el, k, cur) {
+    const l = [...new Set([...ppl(k), ...(cur ? [cur] : [])])], h = '<option value="">空白</option>' + l.map(p => `<option>${esc(p)}</option>`).join('');
+    if (el.dataset.html !== h) { el.innerHTML = h; el.dataset.html = h; } el.value = cur || '';
+  }
+  function load(rt, state) {                   // 把資料放進輸入格；正在打字的那格不動
+    $$('[data-f]', rt).forEach(x => {
+      const v = get(state, x.dataset.f);
+      if (x.type === 'radio') x.checked = x.value === v;
+      else if (x.tagName === 'SELECT' && (x.dataset.f === 'insp' || x.dataset.f === 'rev')) fillPpl(x, x.dataset.f + 's', v);
+      else if (x.dataset.f === 'meter' || x.dataset.f === 'chamber') fillSel(x, x.dataset.f, v, state.m);
+      else if (x !== document.activeElement) x.value = v ?? '';
+    });
+  }
+
+  /* ================= 月報，L1、L2 共用 ================= */
+  const R3 = [0, 1, 2];
+  const reads = (F, src, es, n = '讀數') => R3.map(i => tr(`R${i + 1} <i>nC</i>`, es.map(e => inp(F, `${src}.${e}.${i}`, `${e} ${n} R${i + 1}`)))).join('');
+  const outs = (h, k, es, c, u) => tr(h, es.map(e => out(k + e, u)), c);
+  const bases = (h, k, es, doc) => tr(h, es.map(e => bas(k + e, doc)));
+  // 電子 d80：超過 2% 才出現的加測列
+  const extra = (F, EL, doc) => `<tbody id="x80"><tr class="seg"><th colspan="${EL.length + 1}"><b>加測</b><small>2 mm 內一正一負就合格</small></th></tr>${tr('Depth <i>mm</i>', EL.map(e => inp(F, `d80x.${e}.d`, `${e} 加測深度`)))}${doc === 'L2' ? outs('Add <i>mm</i>', 'x80.', EL) : ''}${tr('讀數 <i>nC</i>', EL.map(e => inp(F, `d80x.${e}.r`, `${e} 加測讀數`)))}${outs('ratio', 'dr2.', EL)}${outs('Error <i>%</i>', 'de2.', EL, 'res')}${tr('', EL.map(e => `<td class="note" data-tip="x.${e}"></td>`))}</tbody>`;
+  const note = () => `<section class="pan"><h2><b>分析及評估</b><small>自動產生，也可以自己改</small><button class="btn sm" id="autonote" type="button">恢復自動文字</button></h2><textarea id="note" aria-label="分析及評估"></textarea></section>
+    <section class="pan"><h2><b>全部項目</b><small>按一下就跳過去</small></h2><ul class="sum">${M.SEC.map(([s, a, t]) => `<li><button type="button" data-sec="${s}"><b>${a}</b><span>${t}</span>${st(s)}</button></li>`).join('')}</ul></section>`;
+  const safe = sec.bind(null, 'a2', 'A2-2 / A2-3 安全連鎖', '功能正常');
+  const safeBody = () => line('緊急關閉按鈕', yn('stop', [['Y', 'Yes'], ['N', 'No']])) + line('楔形濾器、電子錐連鎖裝置', yn('lock', [['Y', 'Yes'], ['N', 'No']]));
+  const pick = t => `<button class="btn sm" type="button" data-choose>${t}</button>`;
+  // 平坦性、對稱性：左右兩個表，每個都是 X、Y 各三欄
+  const flatTbl = (F, doc, es, nm, a, b) => tbl(`<thead><tr><th rowspan="2">Energy</th><th colspan="3">X (Cross-plan)</th><th colspan="3" class="gl">Y (In-plan)</th></tr><tr><th>ref</th><th>meas</th><th>error</th><th class="gl">ref</th><th>meas</th><th>error</th></tr></thead>`,
+    '<tbody>' + es.map(e => tr(nm[e] || e, [[a, 0], [b, 1]].flatMap(([k, g]) => [bas(`${k}_${e}`, doc).replace('<td>', g ? '<td class="gl">' : '<td>'), inp(F, `fs.${e}.${k}`, `${nm[e] || e} ${k[0] === 'f' ? '平坦性' : '對稱性'} ${g ? 'Y' : 'X'} 實測`), out(`fe.${e}.${k}`)]))).join('') + '</tbody>', 58, '', 'oiooio');
+  const flats = (F, doc, es, nm) => `<div class="cols c2">${pan(`<h3>平坦性</h3>${flatTbl(F, doc, es, nm, 'fx', 'fy')}`)}${pan(`<h3>對稱性</h3>${flatTbl(F, doc, es.filter(e => e !== '8FFF'), nm, 'sx', 'sy')}`)}</div>`;
+  const angle = (F, f) => tbl(hd(ANG.map(a => a + '°')), '<tbody>' + tr('Gantry', ANG.map((a, i) => inp(F, `g.${i}`, `Gantry ${a} 度`))) + tr('Collimator', ANG.map((a, i) => f(a, i))) + '</tbody>', 84);
+  const sizes = F => tbl(hd([...JAW, 'X', 'Y'], '照野'), '<tbody>' + FS.map(f => tr(`${f}×${f}`, [...JAW.map((j, i) => inp(F, `fsz.${f}.${i}`, `${f}×${f} ${j}`)), out(`fsz.${f}.X`), out(`fsz.${f}.Y`)])).join('') + '</tbody>', 56, '', 'iiiioo');
+
+  function l2Html() {
+    const { E, PH, EL } = L2, F = 'l2';
+    const dose = (es, c) => bases('Depth <i>mm</i>', 'dep_', es) + bases('Add <i>mm</i>', 'add_', es) + reads(F, 'r', es) + outs('Average', 'avg.', es, 'sub') + bases(c, 'c_', es) + outs('Dose <i>cGy</i>', 'dose.', es) + outs('cGy / MU', 'mu.', es) + outs('Error <i>%</i>', 'err.', es, 'res');
+    const g2 = src => '<tbody>' + FS2.map(f => tr(`${f}×${f}`, [inp(F, `${src}.${f}.0`, `${f}×${f} X1`), inp(F, `${src}.${f}.1`, `${f}×${f} X2`), out(`${src}.${f}.X`)])).join('') + '</tbody>';
+    const vn = VK.map(k => `G${k.slice(0, -2)} ${k.slice(-2)}`);
+    return [
+      `<section class="pan" id="s-a1">${kit(F)}</section><div class="cols c2">` +
+      pan(tbl(hd(PH, 'X-ray'), seg('', 2, 'A2-1 輸出劑量', 'SAD 100，FS 10×10，100 MU，±2%', dose(PH, 'Cλ'), 'a1|6X,10X') +
+        seg('a5', 2, 'A2-5 軸劑量', 'SAD 100，FS 10×10，±2%', outs('5 cm (C) 平均', 'avg.', PH) + `<tr><th scope="row">Depth <i>mm</i></th><td colspan="2" class="say">150</td></tr><tr><th scope="row">Add</th><td colspan="2" class="say"><b>${L2.ADD15[0]}</b> <i>${L2.ADD15[1]}</i></td></tr>` + reads(F, 'p15', PH, '15 cm') + outs('Average', 'p15a.', PH, 'sub') + bases('L2 reference', 'pdd_', PH) + outs('ratio', 'pr.', PH) + outs('Error <i>%</i>', 'pe.', PH, 'res'), 'a5'), 96, 'seg')) +
+      pan(tbl(hd(EL, 'Electron'), seg('', 3, 'A2-4 輸出劑量', 'SSD 100，FS 10×10，100 MU，±2%', dose(EL, 'CE'), 'a1|6E,9E,12E') +
+        seg('a6', 3, 'A2-6 d80', 'SSD 100，FS 10×10，±2% 或 ±2 mm', bases('Depth <i>mm</i>', 'd80_', EL) + tr('Add <i>mm</i>', EL.map(e => `<td class="mix"><output data-o="a80.${e}"></output>${bt('plate_' + e, 'L2')}</td>`)) + reads(F, 'd80', EL, 'd80') + outs('Average', 'da1.', EL, 'sub') + bases('L2 reference', 'r80_', EL) + outs('ratio', 'dr1.', EL) + outs('Error <i>%</i>', 'de1.', EL, 'res'), 'a6') + extra(F, EL, 'L2'), 96, 'col')) + '</div>',
+
+      sec('a7', 'A2-7 ~ A2-10 平坦性、對稱性', 'SSD 100 cm，FS 20×20。電子 ±3%，光子平坦性 ±2%、對稱性 ±3%', '', 'bare', pick('讀 BeamAdjust PDF')) + flats(F, 'L2', E, { '6X': '6X<small>10 cm</small>', '10X': '10X<small>10 cm</small>', '6E': `6E<small>${out0('dep_6E')}</small>`, '9E': `9E<small>${out0('dep_9E')}</small>`, '12E': `12E<small>${out0('dep_12E')}</small>` }),
+
+      '<div class="cols c2"><div>' + safe(safeBody()) + sec('a13', 'A2-13 十字交叉線', '直徑 2 mm 以內', line('Crosshair 旋轉直徑 mm', one(F, 'cross', '十字線旋轉直徑', '< 1.0', 0))) +
+      sec('a11', 'A2-11 光照野與輻射照野', 'SAD 100，深度 5 cm，±2 mm', tbl(`<thead><tr><th rowspan="2">mm</th>${PH.map((e, i) => `<th colspan="3"${i ? ' class="gl"' : ''}>${e}</th>`).join('')}</tr><tr>${PH.map((e, i) => `<th${i ? ' class="gl"' : ''}>光照野</th><th>輻射</th><th>差</th>`).join('')}</tr></thead>`,
+        '<tbody>' + JAW.map(j => tr(j, PH.flatMap((e, i) => [inp(F, `lf.${e}.L${j}`, `${e} 光照野 ${j}`).replace('<td>', i ? '<td class="gl">' : '<td>'), inp(F, `lf.${e}.R${j}`, `${e} 輻射照野 ${j}`), out(`ld.${e}.${j}`)]))).join('') + '</tbody>', 40, 'col', 'iioiio') + maxi('lfmax'), '', pick('讀光照野 PDF')) + '</div><div>' +
+      sec('a14', 'A2-14 / A2-15 照野指示器、對稱性', '方格紙 mm，±2 mm 或 ±1%', sizes(F) + maxi('fsz.max')) +
+      sec('a12', 'A2-12 角度指示器', '數位讀值，小於 0.5 度', angle(F, (a, i) => inp(F, `c.${i}`, `Collimator ${a} 度`))) + '</div></div>',
+
+      '<div class="cols c2"><div>' + sec('a16', 'A2-16 遮檔器與多葉準直儀', '方格紙 mm，±2 mm', tbl(hd(['X1', 'X2', 'X'], '多葉準直儀'), g2('mlc'), 96) + maxi('mlc.max') + tbl(hd(['X1', 'X2', 'X'], '遮檔器'), g2('jaw'), 96) + maxi('jaw.max')) +
+      sec('a18', 'A2-18 葉片位置', '方格紙 mm，1 mm 以下', line('Gantry 角度', yn('ga', ANG.map(a => [String(a), 'G' + a]))) + tbl(hd(['X1', 'X2', 'X'], '照野'), g2('leaf'), 96) + maxi('leaf.max')) + '</div><div>' +
+      sec('a17', 'A2-17 葉片遷移速度', '走 25 cm，0.5 cm/sec 以下。只填秒數，速度自動算', tbl(hd(vn), '<tbody>' + ['正向 初始', '正向 結束', '逆向 初始', '逆向 結束'].map((t, i) => tr(`${t} <i>s</i>`, VK.map((k, n) => inp(F, `v.${k}.t.${i}`, `${vn[n]} ${t}時間`)))).join('') +
+        outs('實測 <i>cm/s</i>', 'vm.', VK, 'sub') + bases('參考', 'v_', VK) + outs('誤差', 've.', VK, 'res') + '</tbody>', 96, 'col')) + '</div></div>',
+      note()
+    ];
+  }
+
+  function l1Html() {
+    const { E, PH, EL, FE, LF, LEAF, GA } = L1M, F = 'l1', D = 'L1', dep = (cells, cm) => tr('Depth <i>mm</i>', cells) + tr('疊 <i>cm</i>', cm);
+    const top = es => reads(F, 'r', es) + outs('Average', 'avg.', es, 'sub') + outs('CF', 'cf.', es), tail = (es, t) => bases('Solid / Water', 'sw_', es, D) + outs(t + ' <i>cGy</i>', 'dose.', es) + outs('Error', 'err.', es, 'res');
+    const co = [['dd', '%dd(10)x', PH], ['i50', 'I<sub>50</sub> <i>cm</i>', EL], ['kecal', 'k<sub>ecal</sub>', EL], ['pgr', 'P<sub>Q,gr</sub>', EL], ['pion', 'P<sub>ion</sub>', E], ['ppol', 'P<sub>pol</sub>', E]];
+    return [
+      `<section class="pan" id="s-a1">${kit(F)}<ol class="how"><li>使用 solid water phantom，底下疊 10 cm</li><li>偏壓 300 V、100 MU、FS 10×10</li><li>Photon：D<sub>5cm</sub>（100 MU）= Reading × CF × meter corr. factor × C<sub>tp</sub> ÷ Solid to Water Factor ÷ TPR<br>Electron：D<sub>dmax</sub>（100 MU）= Reading × CF × meter corr. factor × C<sub>tp</sub> ÷ Solid to Water Factor ÷ PDD(d<sub>ref</sub>)</li></ol></section><div class="cols c2">` +
+      pan(tbl(hd(PH, 'Photon'), seg('', 3, 'A2-1 輸出劑量', 'SAD 100，FS 10×10，±2%', dep(PH.map(() => say('100')), PH.map(() => say('10'))) + top(PH) + bases('TPR(I5/I10)', 'tpr_', PH, D) + tail(PH, 'D5cm'), 'a1|6X,10X,6FFF') +
+        seg('a5', 3, 'A2-5 TPR15/5', 'SAD 100，FS 10×10，±2%', dep(PH.map(() => say('50')), PH.map(() => say('5'))) + reads(F, 'i5', PH, '5 cm') + outs('Average', 'i5a.', PH, 'sub') + outs('10 cm 平均', 'avg.', PH) + bases('TPR(I15/I10)', 'ir_', PH, D) + bases('L1 reference', 'tref_', PH, D) + outs('Measure', 'tm.', PH) + outs('Error', 'te.', PH, 'res'), 'a5'), 100, 'seg')) +
+      pan(tbl(hd(EL, 'Electron'), seg('', 2, 'A2-4 輸出劑量', 'SSD 100，FS 15×15，±2%', dep(['13', '20'].map(say), ['1.3', '2'].map(say)) + top(EL) + tail(EL, 'Dmax'), 'a1|6E,9E') +
+        seg('a6', 2, 'A2-6 d80', 'SSD 100，FS 15×15，±2% 或 ±2 mm', dep(EL.map(e => bas('d80_' + e, D)), EL.map(e => out('stk80.' + e))) + reads(F, 'd80', EL, 'd80') + outs('Average', 'da1.', EL, 'sub') + bases('reference', 'r80_', EL, D) + outs('ratio', 'dr1.', EL) + outs('Error <i>%</i>', 'de1.', EL, 'res'), 'a6') + extra(F, EL, D), 100, 'col') +
+        `<details><summary>CF 用到的係數（TG-51）</summary>${tbl(hd(E), '<tbody>' + co.map(([k, t, es]) => tr(t, E.map(e => (es.includes(e) ? bas(`${k}_${e}`, D) : say('NA'))))).join('') + '</tbody>', 76)}</details>`) + '</div>',
+
+      sec('a7', 'A2-7 ~ A2-10 平坦性、對稱性', 'SSD 100 cm，FS 20×20。電子 ±3%，光子平坦性 ±2%、對稱性 ±3%', `<p class="how">基準值 No phantom ${bt('flatdate', D)}（表單上紫色）</p>`, 'bare', pick('讀 .mcc 或 BeamAdjust PDF')) + flats(F, D, FE, { '6X': '6X<small>10 cm</small>', '10X': '10X<small>10 cm</small>', '6FFF': '6FFF<small>3 cm</small>', '8FFF': '6FFF<small>8 cm</small>', '6E': '6E<small>1.3 cm</small>', '9E': '9E<small>2.0 cm</small>' }),
+
+      '<div class="cols c2"><div>' + safe(safeBody()) + sec('a13', 'A2-13 十字交叉線', '直徑 2 mm 以內', line('Crosshair 旋轉直徑小於 mm', one(F, 'cross', '十字線旋轉直徑', '0.5'))) +
+      sec('a11', 'A2-11 光照野與輻射照野', 'SAD 100，深度 5 cm，FS 10×10，±2 mm', tbl(hd(['X <i>cm</i>', 'Y <i>cm</i>'], 'Energy'), '<tbody>' + LF.map(e => tr(e, ['X', 'Y'].map(k => inp(F, `lf.${e}.${k}`, `${e} 輻射照野 ${k}`)))).join('') + '</tbody>', 64) + '<p class="tip" data-tip="lf"></p>' + line('最大誤差 mm', one(F, 'lfm', '最大誤差')), '', pick('讀光照野 PDF')) + '</div><div>' +
+      sec('a14', 'A2-14 / A2-15 照野指示器、對稱性', '方格紙 mm，±2 mm 或 ±1%', sizes(F)) +
+      sec('a12', 'A2-12 角度指示器', '水平儀上的數值，小於 0.5 度', angle(F, (a, i) => (i === 2 ? txt(F, `c.${i}`, 'Collimator 180 度', 'x') : inp(F, `c.${i}`, `Collimator ${a} 度`)))) + '</div></div>',
+
+      '<div class="cols c2"><div>' + sec('a18', 'A3-18 葉片位置', '方格紙 mm，1 mm 以下', tbl('', '<tbody>' + LEAF.map((t, i) => tr(t, [txt(F, `leaf.${i}`, t, '< 1')])).join('') + '</tbody>', 150)) + '</div><div>' +
+      sec('a17', 'A2-17 葉片遷移速度', '0.5 cm/sec 以下', '<p class="how">Services → plan → file open → TDS → QA7117 → MLC speed，dose rate 要改成 600，MU = 112</p>' + tbl(hd(GA.map(g => 'G' + g)), '<tbody>' + tr('量測劑量率', GA.map(g => inp(F, `dr.${g}`, `G${g} 量測劑量率`))) + outs('實測 <i>cm/s</i>', 'v.', GA, 'sub') + tr('參考', GA.map(() => bas('mlcref', D))) + outs('差異', 'vd.', GA, 'res') + '</tbody>', 100, 'col')) + '</div></div>',
+      note()
+    ];
+  }
+
+  function l1yHtml() {
+    const { PH, EL, FS, CONE, MU, ISO, AX } = L1Y, F = 'l1y', D = 'L1Y', b = k => bas(k, D), dash = say('');
+    const fac = (es, ks, z, src, pre) => `<div class="cols c${es.length}">${es.map(e => pan(tbl(hd(['讀數 <i>nC</i>', 'Ratio', 'Reference', 'Error <i>%</i>'], e), '<tbody>' + tr(z.t, [inp(F, `${z.f}.${e}`, `${e} ${z.t} 讀數`), say('1'), dash, dash], 'sub') + ks.map(k => tr(`${k}*${k}`, [inp(F, `${src}.${e}.${k}`, `${e} ${k}*${k} 讀數`), out(`${src}r.${e}.${k}`), b(`${pre}_${e}_${k}`), out(`${src}e.${e}.${k}`)])).join('') + '</tbody>', 60))).join('')}</div>`;
+    return [
+      sec('y0', '儀器與溫壓', '同一天有 L1 月報就自動帶進來', kit(F)) + '<div class="cols c2">' +
+      sec('y1', 'A3-19 ~ A3-21 輻射旋轉中心', '直徑 mm', tbl(hd(['直徑', '容許值']), '<tbody>' + ISO.map(([k, t, lim]) => tr(t.replace('輻射旋轉中心', ''), [txt(F, 'iso.' + k, t, `<${lim}.0`), say(`${lim} 以下`)])).join('') + '</tbody>', 130)) +
+      sec('y2', 'A3-22 / A3-30 安全', '功能正常', line('區域監測器', yn('area', [['Y', '正常'], ['N', '不正常']])) + line('安全連鎖（門、緊急停止、臨時中斷）', yn('lock', [['Y', '正常'], ['N', '不正常']]))) + '</div>' +
+      sec('y3', 'A3-23 治療床位移', 'cm，差 2 mm 以下。填起點和移動後的讀值，VRT 負號是床往下', '', 'bare', '<span class="mx">最大誤差 <b><output data-o="cmax"></output> mm</b></span>') +
+      `<div class="cols c3">${Object.keys(AX).map(a => pan(tbl(hd(['讀值', '差'], a), '<tbody>' + tr('起點', [inp(F, `ct.${a}.o`, `${a} 起點`), dash], 'sub') + AX[a].map((v, i) => tr(`移 ${v > 0 ? '+' : ''}${v}`, [inp(F, `ct.${a}.v.${i}`, `${a} 移動 ${v} cm 後的讀值`), out(`cd.${a}.${i}`)])).join('') + '</tbody>', 70))).join('')}</div>`,
+
+      sec('y4', 'A3-24 光子照野因子', 'SAD 100 cm，深度 5 cm，100 MU，2% 以下', '', 'bare') + fac(PH, FS, { t: '10*10', f: 's0' }, 's', 'sf') +
+      sec('y5', 'A3-25 電子錐因子', 'SSD 100 cm，dmax（6E 疊 13 mm、9E 疊 20 mm），100 MU，2% 以下', '', 'bare') + fac(EL, CONE, { t: '15*15', f: 'k0' }, 'k', 'kf'),
+
+      sec('y6', 'A3-26 光子、電子深度劑量比', 'SSD 100，FS 10*10，2% 以下', '', 'bare') + `<div class="cols c2">${pan(tbl(hd(PH, 'Photon'), '<tbody>' + tr('Quality I', PH.map(e => inp(F, 'q.' + e, `${e} Quality I`))) + bases('Reference', 'q_', PH, D) + outs('Error <i>%</i>', 'qe.', PH, 'res') + '</tbody>', 100, 'col') + '<p class="tip" data-tip="q"></p><p class="how">看 D100 的值。光子 shift 1.4 mm；chamber 不 shift，軟體 EPOM 選 Manual（不移）。</p>')}${pan(tbl(hd(EL, 'Electron'), '<tbody>' + tr('R80 <i>mm</i>', EL.map(e => inp(F, 'r80.' + e, `${e} R80`))) + tr('R80 處 % 數', EL.map(e => inp(F, 'rp.' + e, `${e} R80 處 % 數`))) + bases('Reference', 'rp_', EL, D) + outs('Error <i>%</i>', 're.', EL, 'res') + '</tbody>', 100, 'col') + '<p class="how">看 R80 處的劑量百分比，15 Cone。chamber 不 shift，分析軟體 shift −1.2 mm 後，再由軟體把 PDI 轉成 PDD。</p>')}</div><p class="how">A3-27（tray）、A3-28（wedge）不使用，PDF 照原稿印「不執行測量」。</p>`,
+
+      sec('y7', 'A3-29 監測游離腔線性', '深度 5 cm，FS 10×10，以 100 MU 為基準，2% 以下', '', 'bare') + `<div class="cols c3">${PH.map(e => pan(tbl(hd(['讀數 <i>nC</i>', 'Ratio', 'Error <i>%</i>'], e), '<tbody>' + MU.map((m, i) => tr(`${m} MU`, [inp(F, `lin.${e}.${i}`, `${e} ${m} MU 讀數`), out(`mr3.${e}.${i}`), out(`me2.${e}.${i}`)])).join('') + '</tbody>', 70))).join('')}</div>` +
+      sec('y8', 'A3-31 葉片穿透率', 'SAD 100 cm，深度 5 cm，底下疊 5 cm，FS 10×10，500 MU，參考值 +0.5% 以下', '<p class="how">把 couch 值刪掉，直接 preview、prepare 就可以打，記得改能量。open 的檔案沒有設定 MLC，要把 MLC retract。檔案位置：I槽/TDS/QA_7117/X06_HDmlc.dcm</p>', 'bare') +
+      `<div class="cols c3">${PH.map(e => pan(tbl(hd(['讀數 <i>nC</i>', '穿透率', 'Reference', 'Error'], e), '<tbody>' + tr('Open', [inp(F, `tr.${e}.o`, `${e} Open 讀數`), dash, dash, dash], 'sub') + ['a', 'b'].map(k => tr(k.toUpperCase(), [inp(F, `tr.${e}.${k}`, `${e} ${k.toUpperCase()} 讀數`), out(`tr${k}.${e}`), b(`t${k}_${e}`), out(`e${k}.${e}`)])).join('') + '</tbody>', 52))).join('')}</div>` +
+      sec('y9', 'A3-32 葉片位置再現性', '方格紙，1 mm 以下', line('Repeatability mm', one(F, 'rep', '葉片位置再現性', '< 1', 0))),
+      note()
+    ];
+  }
+
+  function paginate() {
+    const T = M.TABS, h = { L1: l1Html, L2: l2Html, L1Y: l1yHtml }[mk]();
+    steps.innerHTML = T.map(([t], i) => `<button type="button" role="tab" id="tab-${i}" data-tab="${i}" aria-controls="pg-${i}"><b>${t}</b><b class="sh">${T[i][2]}</b><span></span></button>`).join('');
+    h.push('<div id="hist"></div>'); const sum = T.length - 2;   // 最後一頁是歷次，前一頁是總評
+    $('#form').innerHTML = h.map((x, i) => `<div class="pg" id="pg-${i}" role="tabpanel" aria-labelledby="tab-${i}">${carry()[i] ? `<p class="lastmsg" data-lm="${i}"></p>` : ''}${x}<div class="turn"${i > sum ? ' hidden' : ''}>${carry()[i] ? `<button class="btn cf" type="button" data-carry="${i}"></button>` : ''}${i ? `<button class="btn" type="button" data-tab="${i - 1}">上一頁</button>` : ''}${i < sum ? `<button class="btn" type="button" data-tab="${i + 1}">下一頁：${T[i + 1][0]}</button>` : '<button class="btn main" data-pdf="mo" type="button">產生 PDF</button>'}</div></div>`).join('');
+  }
+  function turn(i, top) {
+    pg = Math.max(0, Math.min(i, M.TABS.length - 1));
+    $$('.pg').forEach((d, k) => { d.hidden = k !== pg; });
+    $$('[role=tab]', steps).forEach((b, k) => { b.setAttribute('aria-selected', k === pg); b.tabIndex = k === pg ? 0 : -1; if (k === pg) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+    if (M.TABS[pg][0] === '歷次') paintHist();
+    foldKit(true);
+    if (top && steps.getBoundingClientRect().top < 1) $('#form').scrollIntoView({ block: 'start' });
+  }
+  const pageOf = k => M.TABS.findIndex(t => t[1].includes(k));
+  // 年度品保：同一天的 L1 月報量過的值，自動帶進空格
+  function pullMonth() {
+    if (mk !== 'L1Y') return; const m = Object.values(Store.d.reports).filter(x => x.m === 'L1' && x.date === rep.date).sort((a, b) => (b.at || 0) - (a.at || 0))[0], n = m ? L1Y.pull(rep, merge(L1M.blank('', ''), m)) : 0;
+    $('#pullmsg').textContent = n ? `已從 ${ymd(rep.date)} 的 L1 月報帶入 ${n} 格：儀器、溫壓、10*10 和 15*15 讀數。` : ''; if (n) { load($('#v-month'), rep); touch(); }
+  }
+
+  /* ---------- 帶上次、量兩次 ---------- */
+  // 只有這些格子帶上次：方格紙、角度、十字線。沒按確認前只是灰字，不算這次的值
+  const four = p => [0, 1, 2, 3].map(i => `${p}.${i}`), two = p => FS2.flatMap(f => [`${p}.${f}.0`, `${p}.${f}.1`]);
+  const CARRY = { L2: { 2: ['cross', ...four('g'), ...four('c'), ...FS.flatMap(f => four('fsz.' + f))], 3: [...two('mlc'), ...two('jaw'), ...two('leaf')] }, L1: { 2: ['cross', ...four('g'), ...four('c'), ...FS.flatMap(f => four('fsz.' + f))], 3: four('leaf') } };
+  const carry = () => CARRY[mk] || {}, bare = v => String(v ?? '').trim() === '';
+  const mine = () => Object.values(Store.d.reports).filter(x => x.m === mk && x.date), prevRep = () => mine().filter(x => x.id !== rep.id && x.date < (rep.date || '9999')).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (b.at || 0) - (a.at || 0)))[0];
+  function fresh() {                           // 新報告：儀器、人員照上次，連鎖預設通過
+    const r = M.blank(mk + '-' + Date.now().toString(36), today()); rep = r; const p = prevRep();
+    if (p) (mk === 'L1Y' ? ['insp', 'rev'] : ['meter', 'chamber', 'insp', 'rev', 'ga']).forEach(k => { if (k in r && !bare(p[k])) r[k] = p[k]; });
+    if (mk === 'L1') r.chamber = '1139';     // L1 固定用這一支，送校時再自己改
+    ['meter', 'chamber'].forEach(k => { r[k] = usable1(r[k], k, mk); });
+    if ('stop' in r) r.stop = 'Y'; r.lock = 'Y'; return r;
+  }
+  function hints() {
+    const p = prevRep();
+    Object.keys(carry()).forEach(i => {
+      let n = 0; carry()[i].forEach(f => { const x = $(`#${id(mk.toLowerCase(), f)}`), v = p ? get(p, f) : ''; if (!x) return; if (!('ph' in x.dataset)) x.dataset.ph = x.placeholder; x.placeholder = bare(v) ? x.dataset.ph : v; x.classList.toggle('last', !bare(v)); if (!bare(v) && bare(get(rep, f))) n++; });
+      const b = $(`[data-carry="${i}"]`), un = undo && undo.i === +i; b.hidden = !n && !un; b.textContent = n ? '其餘跟上次一樣' : '復原剛剛帶入的'; b.classList.toggle('go', !!n);
+      $(`[data-lm="${i}"]`).textContent = n ? `灰字是 ${ymd(p.date)} 的數字，有變的直接改，最後按「其餘跟上次一樣」。` : '';
+    });
+  }
+  // X、Y 總寬是兩邊相加；還沒確認的灰字也先加給你看，一樣是灰的
+  function sums() {
+    const F = mk.toLowerCase(), a = mk === 'L1Y' ? [] : [...FS.flatMap(f => [[`fsz.${f}`, 0, 1, 'X'], [`fsz.${f}`, 2, 3, 'Y']]), ...(mk === 'L2' ? ['mlc', 'jaw', 'leaf'].flatMap(k => FS2.map(f => [`${k}.${f}`, 0, 1, 'X'])) : [])];
+    a.forEach(([p, i, j, n]) => {
+      const o = $(`#form [data-o="${p}.${n}"]`), c = [i, j].map(k => $(`#${id(F, `${p}.${k}`)}`)), v = c.map(x => num(x.value.trim() || (x.classList.contains('last') ? x.placeholder : ''))), g = c.some(x => !x.value.trim());
+      if (g) o.textContent = fix(v[0] + v[1], 1); o.classList.toggle('ghost', g);
+    });
+  }
+  function keepLast(i) {
+    const p = prevRep();
+    if (undo && undo.i === i && !carry()[i].some(f => bare(get(rep, f)) && p && !bare(get(p, f)))) { undo.l.forEach(f => set(rep, f, '')); undo = null; }
+    else if (p) { const l = carry()[i].filter(f => bare(get(rep, f)) && !bare(get(p, f))); l.forEach(f => set(rep, f, get(p, f))); undo = { i, l }; }
+    load($('#v-month'), rep); touch();
+  }
+  // 三次讀數：填一格，後面還空著的就先沿用；真的不一樣再點進去改
+  const R3P = /^((?:r|p15|i5|d80)\.\w+|beams\.\d+\.r)\.([012])$/;
+  function third(o, f, h) {
+    const m = f.match(R3P); if (!m) return;
+    const s = o.same || (o.same = {}), a = get(o, m[1]), i = +m[2]; delete s[f];
+    for (let j = i + 1; j < 3; j++) { const k = `${m[1]}.${j}`; if (!bare(a[j]) && !s[k]) break; a[j] = a[i]; if (bare(a[i])) delete s[k]; else s[k] = 1; const x = h.querySelector(`[data-f="${k}"]`); if (x) x.value = a[j]; }
+    marks(h, o);
+  }
+  const marks = (h, o) => $$('[data-f]', h).forEach(x => { if (R3P.test(x.dataset.f)) x.classList.toggle('same', !!(o.same || {})[x.dataset.f]); });
+  function newRep() {                          // 同一個月（年度是同一年）已經有報告，先問
+    const n = mk === 'L1Y' ? 4 : 7, o = mine().filter(x => x.date.slice(0, n) === today().slice(0, n)).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+    if (!o) return openRep();
+    const f = ask(`<h2>${n === 4 ? '今年' : '這個月'}已經有一份了</h2><p>${esc(ymd(o.date))} 的 ${mk === 'L1Y' ? 'L1 年度' : mk + ' 月報'}。要開那一份，還是另外開新的？</p><div class="row"><button class="btn" type="button" data-no>取消</button><button class="btn" type="button" id="rnew2">另外開新的</button><button class="btn main">開那一份</button></div>`, () => { openRep(o.id); });
+    f.querySelector('#rnew2').onclick = () => { dlg.close(); openRep(); };
+  }
+
+  /* ---------- 歷次 ---------- */
+  const pn = v => { const s = String(v ?? '').replace('%', '').trim(); return s === '' ? NaN : Number(s); };
+  const worst = a => { const l = a.filter(ok); return l.length ? Math.max(...l.map(Math.abs)) : NaN; };
+  const off = (a, z) => worst(a.map((v, i) => num(v) - (Array.isArray(z) ? z[i] : z))), turnOff = a => worst(a.map((v, i) => ((num(v) - ANG[i] + 540) % 360) - 180));
+  // 一列：[名稱, 取值, 小數位, 差多少標黃（容許值的一半）, 是否帶正負號, 基準值]
+  function histRows() {
+    const o = (k, t, d, w, s, b) => [t, (r, v) => pn(v.o[k]), d, w, s, b && ((r, v) => pn(v.o[b]))], tx = (t, f) => [t, f];
+    const kitRows = [tx('游離腔', r => r.chamber), o(mk === 'L2' ? 'ngas' : 'ndw', mk === 'L2' ? 'Ngas' : 'ND,W', 3), tx('靜電計', r => r.meter), o('pelec', '靜電計係數', 4)];
+    if (mk === 'L1Y') {
+      const { PH, EL, FS: F, CONE, MU, ISO } = L1Y;
+      return [['A3-24 光子照野因子', PH.flatMap(e => F.map(k => o(`sr.${e}.${k}`, `${e} ${k}*${k}`, 3, .01, 0, `b.sf_${e}_${k}`)))], ['A3-25 電子錐因子', EL.flatMap(e => CONE.map(k => o(`kr.${e}.${k}`, `${e} ${k}*${k}`, 3, .01, 0, `b.kf_${e}_${k}`)))],
+        ['A3-26 深度劑量', [...PH.map(e => o('q.' + e, `${e} Quality I`, 4, .01, 0, 'b.q_' + e)), ...EL.flatMap(e => [o('r80.' + e, `${e} R80 mm`, 2, 1), o('rp.' + e, `${e} R80 處 %`, 1, 1, 0, 'b.rp_' + e)])]],
+        ['A3-31 葉片穿透率 %', PH.flatMap(e => ['a', 'b'].map(k => o(`tr${k}.${e}`, `${e} ${k.toUpperCase()}`, 2, .25, 0, `b.t${k}_${e}`)))], ['A3-29 線性 Ratio', PH.flatMap(e => MU.map((m, i) => o(`mr3.${e}.${i}`, `${e} ${m} MU`, 3, .01)).filter((_, i) => i !== 2))],
+        ['機械', [...ISO.map(([k, t]) => tx(t.replace('輻射旋轉中心', '').replace(/^A3-\d+ /, '') + ' mm', r => String(r.iso[k]).replace(/mm/i, '').trim())), o('cmax', '治療床最大 mm', 1, 1), tx('葉片再現性 mm', r => String(r.rep).replace(/mm/i, '').trim())]], ['儀器', kitRows]];
+    }
+    const L = mk === 'L2', { PH, EL, E } = M, FE = L ? E : L1M.FE, nm = e => ({ '6FFF': L ? e : '6FFF 3 cm', '8FFF': '6FFF 8 cm' }[e] || e);
+    const fl = (a, b, es) => es.flatMap(e => [[a, 'X'], [b, 'Y']].map(([k, x]) => [`${a[0] === 'f' ? nm(e) : e} ${x}`, r => num(r.fs[e][k]), 2, 1]));
+    const slow = (r, v) => { const l = (L ? VK : L1M.GA).map(k => [pn(v.o[(L ? 'vm.' : 'v.') + k]), k]).filter(x => ok(x[0])).sort((a, b) => a[0] - b[0]); return l.length > 1 && l[0][0] < l[l.length - 1][0] ? (L ? `G${l[0][1].slice(0, -2)} ${l[0][1].slice(-2)}` : 'G' + l[0][1]) : ''; };
+    const spd = L ? VK.map(k => o('vm.' + k, `G${k.slice(0, -2)} ${k.slice(-2)}`, 3, .25)) : L1M.GA.map(g => o('v.' + g, 'G' + g, 3, .25));
+    return [['A2-1 / A2-4 輸出劑量誤差 %', E.map(e => o('err.' + e, e, 2, 1, 1))], [`A2-5 ${L ? '軸劑量' : 'TPR15/5'} 誤差 %`, PH.map(e => o((L ? 'pe.' : 'te.') + e, e, 2, 1, 1))], ['A2-6 d80 誤差 %', EL.map(e => o('de1.' + e, e, 2, 1, 1))],
+      ['平坦性 %', fl('fx', 'fy', FE)], ['對稱性 %', fl('sx', 'sy', FE.filter(e => e !== '8FFF'))],
+      ['機械，最大誤差', [[`光照野 mm`, (r, v) => Math.abs(pn(L ? v.o.lfmax : r.lfm)), 2, 1], ['照野指示器 mm', r => worst(FS.map(f => off(r.fsz[f], f * 5))), 1, 1], ['Gantry °', r => turnOff(r.g), 2, .25], ['Collimator °', r => turnOff(r.c), 2, .25], tx('十字線 mm', r => r.cross)]],
+      ['葉片速度 cm/s', [...spd, tx('最慢的', slow)]],
+      ['葉片位置', L ? [['MLC', 'mlc'], ['遮檔器', 'jaw'], ['A2-18', 'leaf']].map(([t, k]) => [t + ' mm', r => worst(FS2.map(f => off(r[k][f], f * 5))), 1, k === 'leaf' ? .5 : 1]) : L1M.LEAF.map((t, i) => tx(t, r => String(r.leaf[i]).replace(/mm/i, '').trim()))], ['儀器', kitRows]];
+  }
+  function paintHist() {
+    const box = $('#hist'), Y = mk === 'L1Y', cut = innerWidth < 820 ? 3 : Y ? 3 : 6, cx = { cals: cals(), base: Store.d.base[mk] };
+    const old = mine().filter(x => x.id !== rep.id && x.date <= (rep.date || '9999')).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.at || 0) - (b.at || 0)));
+    const all = [...old.map(x => merge(M.blank(x.id, ''), JSON.parse(JSON.stringify(x)))), rep], use = more ? all : all.slice(-cut), cols = use.map(r => [r, r === rep ? vm : M.run(r, cx)]), lastC = cols.length > 1 ? cols[cols.length - 2] : null, me = cols[cols.length - 1];
+    const show = (v, d, s) => (typeof v === 'number' ? (ok(v) ? (s && v > 0 ? '+' : '') + fix(v, d) : '') : esc(v ?? ''));
+    const tb = ([t, rows]) => `<section class="pan"><h3>${t}</h3><div class="scroll"><table class="ht"><colgroup><col style="width:104px">${Y ? '<col>' : ''}${cols.map(() => '<col>').join('')}<col></colgroup><thead><tr><th></th>${Y ? '<th>基準值</th>' : ''}${cols.map(([r]) => (r === rep ? `<th class="now">這次<small>${esc(ymd(r.date).slice(2))}</small></th>` : `<th><button type="button" class="lk" data-open="${esc(r.id)}" title="開這份報告">${esc(ymd(r.date).slice(5))}<small>${esc(r.date.slice(0, 4))}</small></button></th>`)).join('')}<th>跟上次差</th></tr></thead><tbody>${rows.map(([n, f, d, w, s, b]) => {
+      const a = cols.map(([r, v]) => f(r, v)), z = a[a.length - 1], y = a[a.length - 2], df = d !== undefined && ok(z) && ok(y) ? Number(fix(z, d)) - Number(fix(y, d)) : NaN;
+      return `<tr><th scope="row">${n}</th>${b ? `<td class="par">${show(b(...me), d)}</td>` : Y ? '<td></td>' : ''}${a.map((v, i) => `<td${i === a.length - 1 ? ' class="now"' : ''}>${show(v, d, s)}</td>`).join('')}<td${w && Math.abs(Number(fix(df, d))) > w ? ' class="big"' : ''}>${ok(df) ? (Number(fix(df, d)) > 0 ? '+' : '') + fix(df, d) : ''}</td></tr>`; }).join('')}</tbody></table></div></section>`;
+    const G = histRows(), c = [[], []], ln = [0, 0]; G.forEach(g => { const i = innerWidth < 820 || ln[0] <= ln[1] ? 0 : 1; c[i].push(tb(g)); ln[i] += g[1].length + 3; });
+    const fk = mk === 'L2' ? 'ngas' : 'ndw', f0 = lastC ? pn(lastC[1].o[fk]) : NaN, f1 = pn(vm.o[fk]), why = !Y && ok(f0) && ok(f1) && f0 !== f1 ? `<p class="warn">游離腔係數從 ${fix(f0, 3)} 換成 ${fix(f1, 3)}，光是這樣，輸出劑量誤差就會${f1 > f0 ? '增加' : '減少'}約 ${fix(Math.abs(f1 / f0 - 1) * 100, 1)}%。</p>` : '';
+    box.innerHTML = why + `<div class="row hh"><p class="grow">${lastC ? '黃底是跟上次差超過容許值的一半，只是提醒。按日期可以開那份報告，這一頁不會印。' : `目前只有這一份，之後的${Y ? '年度' : '月報'}會自動排在這裡比較。`}</p>${all.length > cut ? `<button class="btn sm" id="hmore" type="button">${more ? '只看最近幾次' : `看更早的 ${all.length - cut} 份`}</button>` : ''}</div><div class="cols c2"><div>${c[0].join('')}</div><div>${c[1].join('')}</div></div>`;
+  }
+
+  function openRep(id) {
+    const s = Store.d.reports[id];
+    rep = s ? merge(M.blank(id, ''), s) : fresh(); undo = null; last[mk] = s ? id : '';
+    if ($('#form').dataset.form !== mk) { $('#form').dataset.form = mk; paginate(); pg = 0; }
+    A = { files: [], pick: {} }; const at = rep.id;
+    load($('#v-month'), rep); paintMo(); turn(id === undefined ? 0 : pg); listReps(); showFiles(); pullMonth();
+    Store.files.get(at).then(v => { if (v && rep.id === at) { A = v; showFiles(); } });
+  }
+  function merge(a, b) { Object.keys(b).forEach(k => { a[k] = a[k] && b[k] && typeof a[k] === 'object' && !Array.isArray(a[k]) ? merge(a[k], b[k]) : b[k]; }); return a; }
+
+  function listReps() {
+    const r = Object.values(Store.d.reports).filter(x => x.m === mk).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (b.at || 0) - (a.at || 0)));
+    if (!r.some(x => x.id === rep.id)) r.unshift(rep);
+    $('#rlist').innerHTML = r.map(x => `<option value="${esc(x.id)}">${esc(ymd(x.date) || '沒有日期')}${x.id === rep.id && !Store.d.reports[x.id] ? '（新的）' : x.old ? '（舊資料）' : x.done ? '（已出 PDF）' : ''}</option>`).join('');
+    $('#rlist').value = rep.id; $('#rdel').disabled = !Store.d.reports[rep.id];
+  }
+
+  function paintMo() {
+    const { EL, SEC } = M; vm = M.run(rep, { cals: cals(), base: Store.d.base[mk] });
+    const f = $('#v-month'); paint(f, rep, vm, vm.bad);
+    if ($('#x80')) $('#x80').hidden = !EL.some(e => vm.info.x[e]);
+    $$('#x80 .note').forEach(x => x.classList.toggle('good', /，合格$/.test(x.textContent)));
+    if ($('#x80')) EL.forEach(e => ['d', 'r'].forEach(k => { $(`#${mk.toLowerCase()}-d80x-${e}-${k}`).disabled = !vm.info.x[e]; }));
+    hints(); sums(); marks(f, rep);
+    const word = s => { const n = vm.need[s].length; return { none: '還沒填', part: n ? `還有 ${n} 格` : s === 'a6' ? '要加測' : '看說明', pass: '合格', fail: '超出' }[vm.st[s]]; };
+    $$('[data-st*="|"]', f).forEach(t => { const [s, l] = t.dataset.st.split('|'), es = l.split(','), n = vm.need[s].filter(p => es.includes(p.split('.')[1])).length, c = es.some(e => vm.bad['err.' + e]) ? 'fail' : !n ? (es.every(e => vm.o['err.' + e]) ? 'pass' : 'part') : n === es.length * 3 ? 'none' : 'part'; t.className = 'st ' + c; t.textContent = { fail: '超出', pass: '合格', none: '還沒填' }[c] || (n ? `還有 ${n} 格` : '看上面儀器'); });
+    SEC.forEach(([s]) => $$(`[data-st="${s}"]`).forEach(t => { t.textContent = word(s); t.className = 'st ' + vm.st[s]; }));
+    M.TABS.forEach(([, ids], i) => {
+      const b = $('#tab-' + i), a = ids.map(k => vm.st[k]), n = ids.reduce((x, k) => x + vm.need[k].length, 0), st = M.TABS[i][0] === '歷次' ? '' : !ids.length ? vm.total : a.includes('fail') ? 'fail' : a.every(x => x === 'pass') ? 'pass' : '';
+b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) : ids.length ? '…' : ''); b.querySelector('span').textContent = w; b.setAttribute('aria-label', `${M.TABS[i][0]}，${{ fail: '超出容許值', pass: '合格' }[st] || (n ? `還有 ${n} 格` : '還沒完成')}`);
+    });
+    const t = $('#total'); t.textContent = { pass: '合格', fail: '不合格' }[vm.total] || `還有 ${vm.left} 格`; t.className = vm.total;
+    foldKit(false); $('#ttl').textContent = NAME[mk];
+    const n = $('#note'); if (n !== document.activeElement) n.value = vm.note;
+    $('#autonote').hidden = rep.note === null || rep.note === undefined;
+  }
+
+  // 儀器和溫壓填好後收成一行，換頁或重新打開時才收，打字時不動
+  function foldKit(shut) {
+    const box = $('#form .kitline'); if (!box || !rep) return; const p = box.parentElement, t = vm.tip, full = ['meter', 'chamber', 'T', 'P'].every(k => !bare(rep[k])) && !t.T && !t.P && !t.meter && !t.chamber;
+    if (!full) p.classList.remove('shut'); else if (shut) p.classList.add('shut');
+    box.firstElementChild.innerHTML = [`${esc(nick(rep.meter))}<b>${esc(rep.meter)}</b>`, `游離腔 <b>${esc(rep.chamber)}</b>`, `<b>${esc(rep.T)}</b> °C`, `<b>${esc(rep.P)}</b> ${esc(rep.Pu || 'mmHg')}`, `C<sub>tp</sub> <b>${esc(vm.o.ctp || '')}</b>`].map(x => `<span>${x}</span>`).join('');
+  }
+
+  function touch() {                           // 有改就存，停手 0.7 秒後送出
+    rep.at = Date.now(); changed = true; paintMo(); clearTimeout(timer);
+    timer = setTimeout(saveNow, 700);
+  }
+  function saveNow() { clearTimeout(timer); if (!changed) return; changed = false; last[mk] = rep.id; Store.put('reports', rep.id, rep); listReps(); }
+
+  /* ================= 附件：讀 PDF、填表 ================= */
+  let pdfjs = null;
+  async function getPdfjs() {
+    if (!pdfjs) { pdfjs = await import(new URL('../lib/pdf.min.js', HERE).href); pdfjs.GlobalWorkerOptions.workerSrc = new URL('../lib/pdf.worker.min.js', HERE).href; }
+    return pdfjs;
+  }
+  const usable = p => p && num(p.flat) < 50 && num(p.sym) < 50;
+
+  // 每個能量挑一次量測：預設最後一次；同一次有重印就用讀得到數字、最後拖進來的
+  function pickBa() {
+    const by = {}, res = {};
+    const { E } = M;
+    A.files.forEach((f, fi) => f.pages.forEach(p => { if (p.kind === 'ba' && E.includes(p.e) && p.ax) { const g = by[p.e] || (by[p.e] = {}); (g[p.when || ''] || (g[p.when || ''] = [])).push({ ...p, fi }); } }));
+    E.forEach(e => {
+      if (!by[e]) return;
+      const sets = Object.keys(by[e]).sort().map(w => { const b = ax => by[e][w].filter(p => p.ax === ax).sort((a, c) => (usable(c) ? 1 : 0) - (usable(a) ? 1 : 0) || c.fi - a.fi || c.i - a.i)[0]; return { when: w, X: b('X'), Y: b('Y') }; });
+      res[e] = { sets, cur: sets.find(s => s.when === A.pick[e]) || sets[sets.length - 1] };
+    });
+    return res;
+  }
+  const mccOf = e => { const a = A.files.flatMap(f => f.pages.filter(p => p.kind === 'mcc' && p.e === e).map(p => ({ ...p, file: f.name }))).sort((x, y) => (x.when < y.when ? -1 : 1)); return a[a.length - 1]; };   // 同一個能量用最後一次
+  const others = () => A.files.filter(f => f.pages.some(p => p.kind === 'other'));
+  const lfPages = () => A.files.flatMap((f, fi) => f.pages.filter(p => p.kind === 'lf').map(p => ({ ...p, fi })));
+
+  async function take(list) {
+    const msg = []; if (document.activeElement && document.activeElement.dataset.f) document.activeElement.blur();   // 游標停著的那格也要能填
+    for (const f of list) {
+      const mcc = /\.mcc$/i.test(f.name);
+      if (!mcc && !/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') { msg.push(`${f.name} 不是 PDF${mk === 'L1' ? ' 或 .mcc' : ''}`); continue; }
+      $('#fmsg').innerHTML = `<p class="tip">讀取 ${esc(f.name)}…</p>`;
+      try {
+        const bytes = new Uint8Array(await f.arrayBuffer()); let pages;
+        if (mcc) { const p = mk === 'L1' ? MCC.read(new TextDecoder('latin1').decode(bytes)) : null; if (!p || !M.E.includes(p.e)) { msg.push(`${f.name} 讀不出 ${mk} 的平坦性資料，沒有加入`); continue; } pages = [p]; }
+        else if (mk === 'L1Y') { const lib = await getPdfjs(), task = lib.getDocument({ data: bytes.slice(0), isEvalSupported: false }), d = await task.promise; pages = [{ kind: 'other', n: d.numPages }]; await task.destroy(); }
+        else { const q = await ReadPDF.read(await getPdfjs(), bytes); pages = q.kind ? q.pages.filter(p => p.kind) : [{ kind: 'other', n: q.n }]; }
+        A.files = A.files.filter(x => x.name !== f.name); A.files.push({ name: f.name, bytes: mcc ? null : bytes, pages });
+        if (!rep.date) { const p = pages.find(q => q.when || q.date); if (p) rep.date = (p.when || p.date).slice(0, 10); }
+        const has = k => pages.some(p => p.kind === k); apply(has('ba') || has('mcc'), has('lf'));
+      } catch (e) { msg.push(`${f.name} 打不開，檔案可能壞了或有密碼`); }
+    }
+    Store.files.set(rep.id, A); load($('#v-month'), rep); touch(); showFiles(msg); if ($('#fmsg').innerHTML) panel(true);
+  }
+  function apply(ba, lf) {
+    if (ba) {
+      const b = pickBa(), put = (e, o) => { rep.fs[e] = { ...rep.fs[e], ...o }; };
+      M.E.forEach(e => {
+        const c = mk === 'L1' ? mccOf(e) : null, f2 = v => fix(v, 2);
+        if (c && e === '6FFF') { put('6FFF', { fx: f2(c.X.m3), fy: f2(c.Y.m3), sx: f2(c.X.sym), sy: f2(c.Y.sym) }); put('8FFF', { fx: f2(c.X.m8), fy: f2(c.Y.m8) }); }
+        else if (c) put(e, { fx: f2(c.X.flat), fy: f2(c.Y.flat), sx: f2(c.X.sym), sy: f2(c.Y.sym) });
+        if (!b[e]) return;                      // 有 BeamAdjust 的 PDF 就以它印的數字為準
+        const { X, Y } = b[e].cur, F3 = e === '6FFF';
+        if (F3 ? X && ok(num(X.sym)) : usable(X)) put(e, F3 ? { sx: X.sym } : { fx: X.flat, sx: X.sym });
+        if (F3 ? Y && ok(num(Y.sym)) : usable(Y)) put(e, F3 ? { sy: Y.sym } : { fy: Y.flat, sy: Y.sym });
+      });
+    }
+    if (lf) {
+      if (mk === 'L2') lfPages().forEach(p => M.PH.forEach(e => { if (p.e[e]) rep.lf[e] = { ...rep.lf[e], ...p.e[e] }; }));
+      else {
+        const g = []; lfPages().forEach(p => M.LF.forEach(e => { const q = p.e[e]; if (!q) return; const w = (u, v) => fix((num(q[u]) + num(q[v])) / 10, 2); rep.lf[e] = { X: w('RX1', 'RX2'), Y: w('RY1', 'RY2') };
+          JAW.forEach(j => { const d = num(q['D' + j]); g.push(Math.abs(ok(d) ? d : num(q['R' + j]) - num(q['L' + j]))); }); }));
+        const m = Math.max(...g.filter(ok)); if (ok(m)) rep.lfm = fix(m, 2);
+      }
+    }
+  }
+
+  function panel(on) { $('#drop').hidden = !on; $('#fbtn').setAttribute('aria-expanded', !!on); }
+  function showFiles(msg = []) {
+    const { E, PH } = M, b = pickBa(), lf = lfPages(), w = [...msg], names = l => l.join('、'), mc = E.filter(e => mccOf(e)), L1 = mk === 'L1', PRO = L1 ? 'Varian' : 'L_A';
+    $('#files').innerHTML = A.files.map((f, i) => { const n = k => f.pages.filter(p => p.kind === k).length;
+      return `<li><b>${n('ba') ? 'BeamAdjust' : n('mcc') ? '量測原檔' : n('other') ? '其他附件' : '光照野報告'}</b><span class="grow">${esc(f.name)}，${[n('ba') && `平坦性 ${n('ba')} 頁`, n('lf') && `光照野 ${n('lf')} 頁`, n('mcc') && `${f.pages[0].e}，自動畫一頁曲線`, n('other') && (mk === 'L1Y' ? `${f.pages[0].n} 頁，會接在最後` : `${f.pages[0].n} 頁，讀不到數字，會整份接在最後，請自己填表`)].filter(Boolean).join('、')}</span><button class="btn sm" type="button" data-rm="${i}">移除</button></li>`; }).join('') +
+      E.filter(e => b[e] && b[e].sets.length > 1).map(e => `<li><span class="grow">${e} 量了 ${b[e].sets.length} 次，用哪一次？</span><select class="pick" style="width:auto" data-pick="${e}" aria-label="${e} 用哪一次量測">${b[e].sets.map(s => `<option value="${esc(s.when)}"${s === b[e].cur ? ' selected' : ''}>${esc(s.when.slice(11, 16) || '沒有時間')}，平坦性 ${esc([s.X, s.Y].filter(Boolean).map(p => p.flat).join(' / '))}</option>`).join('')}</select></li>`).join('');
+    const have = E.filter(e => b[e]);
+    if (L1 && !have.length && mc.length && mc.length < E.length) w.push(`量測原檔少了 ${names(E.filter(e => !mc.includes(e)))}`);
+    if (L1) mc.forEach(e => { const d = mccOf(e).when.slice(0, 10); if (d && d !== rep.date && e === mc[0]) w.push(`量測原檔的日期是 ${ymd(d)}，跟檢查日期不同`); });
+    if (have.length) {
+      const lost = E.filter(e => (!b[e] || !b[e].cur.X || !b[e].cur.Y) && !mc.includes(e)); if (lost.length) w.push(`BeamAdjust 少了 ${names(lost)}`);
+      const soft = [];
+      have.forEach(e => {
+        const c = b[e].cur, bad = e === '6FFF' ? [] : [c.X, c.Y].filter(p => p && !usable(p)), p = c.X || c.Y;
+        if (bad.length) w.push(`${e} 用 ${bad[0].proto || '別的'} 協定印出 ${bad[0].flat}，不能填。請改用 ${PRO} 重印再拖一次，或直接打數字`);
+        else if (p.proto && p.proto !== PRO) soft.push(e);
+        const want = L1 ? NaN : PH.includes(e) ? 100 : num((Calc.base(Store.d.base.L2, 'dep_' + e, rep.date) || {}).v);
+        if (p.set && p.set !== e) w.push(`${e} 在 BeamAdjust 裡設定的是 ${p.set}、${p.depth} mm，請確認量的是 ${e}`);
+        else if (ok(want) && ok(p.depth) && p.depth !== want) w.push(`${e} 在 BeamAdjust 裡的深度是 ${p.depth} mm，表單是 ${want} mm`);
+      });
+      if (L1 && b['6FFF'] && !mc.includes('6FFF')) w.push('6FFF 的 3 cm、8 cm 平坦性要自己從曲線讀，或把 .mcc 原檔一起拖進來');
+      if (soft.length) w.push(`${names(soft)} 用的是 ${b[soft[0]].cur.X.proto} 協定，平常是 ${PRO}，請確認`);
+      const dt = [...new Set(have.map(e => b[e].cur.when.slice(0, 10)).filter(d => d && d !== rep.date))]; if (dt.length) w.push(`BeamAdjust 的量測日期是 ${names(dt.map(ymd))}，跟檢查日期不同`);
+    }
+    lf.forEach(p => {
+      if (p.dev && !p.dev.startsWith(mk)) w.push(`光照野報告的機器是 ${p.dev}，不是 ${mk}`);
+      if (p.date && p.date !== rep.date) w.push(`光照野報告的日期是 ${ymd(p.date)}，跟檢查日期不同`);
+    });
+    if (lf.length) { const lost = (L1 ? M.LF : PH).filter(e => !lf.some(p => p.e[e])); if (lost.length) w.push(`光照野報告少了 ${names(lost)}`); }
+    $('#fmsg').innerHTML = w.map(t => `<p class="warn">${esc(t)}。</p>`).join('');
+    const n = A.files.length, fb = $('#fbtn'); fb.textContent = `附件${n ? ' ' + n : ''}${w.length ? '，要注意' : ''}`; fb.classList.toggle('hot', !!w.length); $('#who').classList.toggle('hot', !!w.length); if (msg.length) panel(true);
+  }
+
+  /* ================= Point dose ================= */
+  function pdHtml() {
+    const M = PD.MACH[pd.m], F = 'pd';
+    const seg = (f, a) => `<span class="yn">${a.map(([v, t]) => `<label><input type="radio" name="pd-${f}" id="pd-${f}-${v}" data-f="${f}" value="${v}">${t}</label>`).join('')}</span>`;
+    const tx = (f, t, x = '') => `<label class="fd">${t}<input data-f="${f}" id="pd-${f}" autocomplete="off" placeholder=" " ${x}></label>`;
+    const fb = (k, t, doc = 'L1') => `<span>${t} ${bt(`${k}_${pd.e}`, doc)}</span>`;
+    const c = (h, x) => x.replace('<td>', `<td data-h="${h}">`);
+    return `<div class="top">${seg('m', [['L1', 'L1 Edge'], ['L2', 'L2 Synergy']])}${seg('e', M.e.map(e => [e, e]))}<span class="grow"></span><button class="btn" id="pdnext" type="button">量下一個</button><button class="btn main" data-pdf="pd" type="button">產生 PDF</button></div>
+    <section class="pan res" role="status"><span class="lab">合計誤差</span><b id="pderr"></b><span id="pdres"></span><span>實測 <output data-sum="dose"></output> cGy</span><span>TPS <output data-sum="tps"></output> cGy</span><label>容許值 ±<input class="box" data-f="tol" id="pd-tol" data-n inputmode="decimal" aria-label="容許值">%</label></section>
+    <section class="pan"><h2><b>讀數</b><small>可以量整個計畫，也可以一條射束填一列</small><button class="btn sm" id="addbeam" type="button">加一條射束</button></h2>
+      <table class="stack"><colgroup><col style="width:130px"><col style="width:100px"></colgroup><thead><tr><th>射束</th><th>TPS <i>cGy</i></th><th>R1 <i>nC</i></th><th>R2 <i>nC</i></th><th>R3 <i>nC</i></th><th>平均 <i>nC</i></th><th>實測 <i>cGy</i></th><th>誤差 <i>%</i></th><th style="width:48px"></th></tr></thead><tbody>
+      ${pd.beams.map((b, i) => `<tr><td class="nm"><input class="txt" data-f="beams.${i}.n" id="pd-beam${i}-n" autocomplete="off" aria-label="第 ${i + 1} 條射束名稱"></td>${c('TPS cGy', inp(F, `beams.${i}.tps`, `第 ${i + 1} 條 TPS 劑量`))}${[0, 1, 2].map(k => c(`R${k + 1} nC`, inp(F, `beams.${i}.r.${k}`, `第 ${i + 1} 條讀數 ${k + 1}`))).join('')}<td data-h="平均"><output data-bm="${i}.avg"></output></td><td data-h="實測 cGy"><output data-bm="${i}.dose"></output></td><td data-h="誤差 %"><output data-bm="${i}.err"></output></td><td class="rm">${pd.beams.length > 1 ? `<button class="del" type="button" data-delbeam="${i}">刪除</button>` : ''}</td></tr>`).join('')}</tbody></table></section>
+    <div class="cols c2"><section class="pan"><h2><b>病人與計畫</b><small>只留在這個畫面和 PDF，不會存檔</small></h2><div class="flds">${tx('pid', '病歷號')}${tx('pname', '姓名')}${tx('plan', '計畫名稱')}${tx('date', '量測日期', 'type="date"')}${tx('phantom', '假體')}${tx('point', '量測點')}${tx('by', '量測人員', 'list="p-insp"')}<label class="fd">覆核人員<select data-f="rev" id="pd-rev"></select></label><label class="fd all">備註<input data-f="memo" id="pd-memo" autocomplete="off" placeholder=" "></label></div></section>
+    <section class="pan"><h2><b>儀器與修正</b><small>${M.proto}</small></h2>${kit(F)}
+      <div class="facts">${pd.m === 'L1' ? `${fb('dd', '%dd(10)x')}<span>k<sub>Q</sub> <output data-o="kq"></output></span>${fb('pion', 'P<sub>ion</sub>')}${fb('ppol', 'P<sub>pol</sub>')}<span>CF <output data-o="cf"></output></span>${fb('sw', '固態水修正')}<label><input type="checkbox" id="pd-sw"> 除以固態水修正</label>` : `<span>${NG} <output data-o="fac"></output></span>${fb('c', 'C<sub>λ</sub>', 'L2')}`}<span>1 nC = <output data-o="k"></output> cGy</span></div>
+      <p class="how">${pd.m === 'L1' ? `實測 = 讀數 × C<sub>tp</sub> × ${PEL} × CF ÷ 固態水修正。TPS 在假體 CT 上算的，請取消「除以固態水修正」。` : `實測 = 讀數 × C<sub>tp</sub> × ${PEL} × ${NG} × C<sub>λ</sub>。`}</p></section></div>`;
+  }
+  function drawPd() { const v = $('#v-pointdose'); v.dataset.form = 'pd'; v.innerHTML = pdHtml(); load(v, pd); const c = $('#pd-sw'); if (c) c.checked = pd.sw === 'Y'; paintPd(); }
+  function paintPd() {
+    pv = PD.run(pd, { cals: cals(), L1: Store.d.base.L1, L2: Store.d.base.L2 });
+    const v = $('#v-pointdose'); paint(v, pd, pv, {}); marks(v, pd);
+    $$('[data-bm]', v).forEach(x => { const [i, k] = x.dataset.bm.split('.'); x.textContent = pv.o.beams[i][k]; });
+    $$('[data-sum]', v).forEach(x => { x.textContent = pv.o.sum[x.dataset.sum] || '—'; });
+    $('#pderr').textContent = pv.o.sum.err ? pv.o.sum.err + '%' : '—';
+    const r = $('#pdres'); r.textContent = { pass: '合格', fail: '不合格' }[pv.res] || ''; r.className = pv.res;
+    Store.ls.set('pd', { m: pd.m, e: pd.e, phantom: pd.phantom, point: pd.point, tol: pd.tol, sw: pd.sw, by: pd.by });   // 只記常用設定，不含病人資料
+  }
+  function newPd(keep) {
+    const d = PD.blank(today()), s = Store.ls.get('pd') || {};
+    Object.keys(s).forEach(k => { if (typeof s[k] === 'string' && k in d) d[k] = s[k]; });
+    if (!PD.MACH[d.m] || !PD.MACH[d.m].e.includes(d.e)) { d.m = 'L1'; d.e = '6X'; }
+    if (keep) ['m', 'e', 'date', 'meter', 'chamber', 'T', 'P', 'Pu', 'rev'].forEach(k => { d[k] = pd[k]; });
+    pd = d;
+  }
+
+  /* ================= 校正與設定 ================= */
+  const QN = { ndw: `${ND}（L1 用）`, nk: `${NK}（L2 用）`, pelec: PEL };
+  function drawCal() {
+    const c = cals().sort((a, b) => (a.kind + a.sn + a.q < b.kind + b.sn + b.q ? -1 : a.kind + a.sn + a.q > b.kind + b.sn + b.q ? 1 : a.date < b.date ? 1 : -1));
+    const row = (x, i) => { const now = Calc.pick(c, x.sn, x.q, today()) === x;
+      return `<tr${now ? '' : ' style="color:var(--mute)"'}><td class="w">${x.kind === 'meter' ? '靜電計' : '游離腔'}</td><td>${esc(nick(x.sn))}${esc(x.model)} ${esc(x.sn)}</td><td>${QN[x.q]}</td><td>${esc(ymd(x.date))}</td><td><b>${esc(fix(num(x.v), x.q === 'pelec' ? 4 : 3))}</b></td><td class="w">${x.q === 'nk' ? `${AI} ${esc(x.aion)}，${NG} <b>${fix(Calc.ngas(num(x.v), num(x.aion)), 3)}</b>` : x.q === 'pelec' ? esc([x.rng, x.other].filter(Boolean).join('；')) : ''}</td><td class="w">${esc(x.report || '')}</td><td class="w"><button class="del" type="button" data-delcal="${esc(x.id)}">刪除</button></td></tr>`; };
+    const inst = [...new Map(c.map(x => [x.sn, x])).values()].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'meter' ? -1 : 1));
+    const log = [];
+    [['L1', BASES.L1], ['L2', BASES.L2], ['L1Y', BASES.L1Y]].forEach(([d, B]) => Object.keys(B).forEach(k => ((Store.d.base[d] || {})[k] || []).forEach(x => { if (x.at) log.push({ ...x, n: B[k][0] }); })));
+    log.sort((a, b) => b.at - a.at);
+    const o = org(), f = (k, t, x = '') => `<label class="fd">${t}<input data-org="${k}" id="org-${k}" autocomplete="off" ${x}></label>`;
+    $('#v-calibration').innerHTML = `
+    ${c.length ? `<section class="pan"><h2><b>儀器送校</b><small>送校中的儀器選不到，用「新增校正」填入新報告後自動恢復</small></h2>${inst.map(x => { const w = out1(x.sn); return `<div class="line"><span>${esc(nick(x.sn))}<b>${esc(x.sn)}</b> <i>${x.kind === 'meter' ? '靜電計' : '游離腔'}</i>${w.length ? `<small class="away">送校中，等 ${w.map(q => ({ ndw: 'ND,W', nk: 'NK', pelec: '係數' })[q]).join('、')} 報告</small>` : ''}</span><button class="btn sm" type="button" data-away="${esc(x.sn)}">${w.length ? '取消送校' : '送校'}</button></div>`; }).join('')}</section>` : ''}
+    <section class="pan"><h2><b>校正紀錄</b><small>報告會用檢查日期當天或之前最近的一筆，舊報告不會跟著變</small><button class="btn main sm" id="addcal" type="button">新增校正</button></h2>
+      ${c.length ? `<div class="scroll"><table class="plain calt"><colgroup><col class="w" style="width:76px"><col class="c1"><col class="c3"><col class="c4"><col class="c5"><col class="w"><col class="w" style="width:126px"><col class="w" style="width:62px"></colgroup><thead><tr><th class="w">種類</th><th>儀器</th><th>係數</th><th>校正日期</th><th>數值</th><th class="w">其他</th><th class="w">報告編號</th><th class="w"></th></tr></thead><tbody>${c.map(row).join('')}</tbody></table></div>` : '<p>還沒有校正紀錄。按「新增校正」把校正報告上的數字填進來，月報和 Point dose 才能計算。</p>'}</section>
+    <section class="pan"><h2><b>基準值異動</b><small>在月報或 Point dose 按綠色數字修改</small></h2>
+      ${log.length ? `<div class="scroll"><table class="plain" style="min-width:640px"><colgroup><col style="width:120px"><col><col style="width:90px"><col style="width:90px"><col></colgroup><thead><tr><th>開始使用</th><th>項目</th><th>原本</th><th>改成</th><th>原因</th></tr></thead><tbody>${log.map(x => `<tr><td>${esc(ymd(x.from))}</td><td>${esc(x.n)}</td><td>${esc(x.old)}</td><td><b>${esc(x.v)}</b></td><td>${esc(x.why)}</td></tr>`).join('')}</tbody></table></div>` : '<p>還沒有改過。</p>'}</section>
+    <section class="pan"><h2><b>報告抬頭與人員</b></h2><div class="flds">${f('hospital', '醫院')}${f('dept', '科別')}<label class="fd all">檢查人員（用頓號分開）<input data-org="insps" id="org-insps" autocomplete="off"></label><label class="fd all">覆核人員（用頓號分開）<input data-org="revs" id="org-revs" autocomplete="off"></label></div></section>`;
+    $$('[data-org]').forEach(x => { x.value = /^(insps|revs)$/.test(x.dataset.org) ? ppl(x.dataset.org).join('、') : o[x.dataset.org] || ''; });
+  }
+
+  /* ================= 對話框 ================= */
+  const dlg = $('#dlg');
+  function ask(html, onOk) {                   // onOk 回傳 false 表示先不關
+    dlg.innerHTML = `<form method="dialog">${html}</form>`; dlg.showModal();
+    const f = dlg.querySelector('form');
+    f.onsubmit = e => { e.preventDefault(); if (onOk(f) !== false) dlg.close(); };
+    f.querySelector('[data-no]').onclick = () => dlg.close();
+    return f;
+  }
+  const acts = (t, no = '取消') => `<div class="row"><button class="btn" type="button" data-no>${no}</button><button class="btn main">${t}</button></div>`;
+
+  function editBase(doc, k) {
+    const st = tab === 'pointdose' ? pd : rep, [n, d] = BASES[doc][k], date = st.date || today();
+    const cur = Calc.base(Store.d.base[doc], k, date), old = cur ? cur.v : '';
+    const f = ask(`<h2>${esc(n)}</h2><p>目前是 <b>${esc(old === '' ? '沒有設定' : old)}</b>。改了以後，${esc(ymd(date))} 起的報告都用新的值。</p>
+      <label class="fd">新的值<input id="bv" autocomplete="off" ${d === null ? '' : 'inputmode="decimal"'}></label><label class="fd">原因<input id="bw" autocomplete="off" placeholder="會寫進分析及評估"></label><p class="bad" id="be"></p>${acts('儲存')}`, () => {
+      const v = $('#bv').value.trim(), w = $('#bw').value.trim();
+      if (d !== null && !ok(num(v))) { $('#be').textContent = '請填數字。'; return false; }
+      if (!w) { $('#be').textContent = '請填原因。'; return false; }
+      const b = { ...(Store.d.base[doc] || {}) }, a = (b[k] || []).slice(), same = a.find(x => x.from === date && x.at), nv = d === null ? v : num(v);
+      const first = same ? same.old : old, rest = a.filter(x => x !== same);
+      b[k] = String(nv) === String(first) ? rest : [...rest, { v: nv, from: date, why: w, old: first, rid: mon() ? rep.id : '', at: Date.now() }];
+      Store.put('base', doc, b); Store.ls.set('why', w); refresh();
+      if (mon()) touch();
+    });
+    f.querySelector('#bw').value = Store.ls.get('why') || ''; $('#bv').focus();
+  }
+
+  function addCal() {
+    const sn = [...new Set(cals().map(c => c.sn))];
+    ask(`<h2>新增校正</h2><label class="fd">校正報告上的係數<select id="cq"><option value="ndw">游離腔，水吸收劑量 ND,W（L1 用）</option><option value="nk">游離腔，空氣克馬 NK（L2 用）</option><option value="pelec">靜電計係數</option></select></label>
+      <div class="flds"><label class="fd">序號<input id="cs" list="sns" autocomplete="off"></label><label class="fd">型號<input id="cm" autocomplete="off"></label><label class="fd">校正日期<input type="date" id="cd"></label><label class="fd"><span id="cvl"></span><input id="cv" inputmode="decimal" autocomplete="off"></label>
+      <label class="fd" id="cal"><span>${AI}</span><input id="ca" inputmode="decimal" autocomplete="off"></label><label class="fd" id="crl">量程<input id="cr" autocomplete="off" value="10 nC"></label><label class="fd">報告編號<input id="cn" autocomplete="off"></label></div>
+      <datalist id="sns">${sn.map(s => `<option value="${esc(s)}">`).join('')}</datalist><p id="cp" class="tip"></p><p class="bad" id="ce"></p>${acts('儲存')}`, () => {
+      const q = $('#cq').value, v = num($('#cv').value), s = $('#cs').value.trim().replace(/^0+(?=\d)/, ''), dt = $('#cd').value, ai = num($('#ca').value), err = t => { $('#ce').textContent = t; return false; };
+      if (!s) return err('請填序號。'); if (!dt) return err('請填校正日期。'); if (!ok(v)) return err('請填係數。'); if (q === 'nk' && !ok(ai)) return err('請填 Aion，在同一份校正報告的第 1 頁。');
+      const [lo, hi] = { ndw: [4.5, 6.5], nk: [4, 6], pelec: [.9, 1.1] }[q]; if (v < lo || v > hi) return err(`數字超出常見範圍，請確認單位。例如 ${q === 'pelec' ? '1.0225' : '5.398 × 10⁷ Gy/C 填 5.398'}。`);
+      const id = `${s}-${q}-${dt}`, x = { id, sn: s, kind: q === 'pelec' ? 'meter' : 'chamber', model: $('#cm').value.trim(), q, date: dt, v, report: $('#cn').value.trim() };
+      if (q === 'nk') x.aion = ai; if (q === 'pelec') x.rng = $('#cr').value.trim();
+      Store.put('cal', id, x); if (out1(s).includes(q)) setOut(s, out1(s).filter(k => k !== q)); refresh();
+    });
+    const sync = () => { const q = $('#cq').value; $('#cvl').innerHTML = q === 'pelec' ? '係數' : `${q === 'nk' ? NK : ND} (10⁷ Gy/C)`; $('#cal').hidden = q !== 'nk'; $('#crl').hidden = q !== 'pelec';
+      const v = num($('#cv').value), a = num($('#ca').value); $('#cp').innerHTML = q === 'nk' && ok(v) && ok(a) ? `換算 ${NG} = ${fix(Calc.ngas(v, a), 3)} cGy/nC` : '';
+      const m = cals().find(c => c.sn === $('#cs').value.trim().replace(/^0+(?=\d)/, '')); if (m && !$('#cm').value) $('#cm').value = m.model; };
+    dlg.querySelector('form').oninput = sync; sync();
+  }
+
+  /* ================= 產生 PDF ================= */
+  const cache = {}; let libs = null;
+  async function bytes(url, say) {             // 邊下載邊回報進度
+    if (cache[url]) return cache[url];
+    const r = await fetch(url); if (!r.ok) throw new Error(url);
+    const rd = r.body.getReader(), a = []; let n = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; a.push(value); n += value.length; if (n > 3e5) say(`下載字型 ${(n / 1048576).toFixed(1)} MB…`); }
+    const b = new Uint8Array(n); let p = 0; a.forEach(x => { b.set(x, p); p += x.length; }); return (cache[url] = b);
+  }
+  const script = src => new Promise((y, n) => { const s = document.createElement('script'); s.src = new URL('../lib/' + src, HERE).href; s.onload = y; s.onerror = n; document.head.append(s); });
+  async function env(say) {
+    if (!libs) libs = Promise.all([script('pdf-lib.min.js'), script('fontkit.umd.min.js')]).catch(e => { libs = null; throw e; });
+    await libs;
+    return { forms: window.FORMS, PDFLib: window.PDFLib, fontkit: window.fontkit, load: n => bytes(new URL('../fonts/' + n, HERE).href, say) };
+  }
+
+  function wantPdf(k) {
+    if (k === 'mo') {
+      const { E, EL, SEC } = M, yr = mk === 'L1Y'; saveNow(); const l = [], b = pickBa(), go = SEC.filter(([s]) => vm.need[s].length).map(([s, a, t]) => `<li><button class="lk" type="button" data-sec="${s}">${esc(a)} ${esc(t)}：${vm.need[s].length} 格</button></li>`);
+      if (vm.tip.meter) l.push(vm.tip.meter); if (vm.tip.chamber) l.push(vm.tip.chamber);
+      EL.forEach(e => { const t = vm.tip['x.' + e]; if (t && !/合格$/.test(t)) l.push(`A2-6 ${e}：${t}`); });
+      if (!yr && !others().length && !E.every(e => b[e] || mccOf(e))) l.push(mk === 'L1' ? '還沒拖入完整的 BeamAdjust PDF 或 .mcc 原檔' : '還沒拖入完整的 BeamAdjust PDF'); if (!yr && !others().length && !lfPages().length) l.push('還沒拖入光照野報告');
+      if (!rep.insp || !rep.rev) l.push('檢查人員或覆核人員空白，會留底線讓你簽名');
+      if (l.length || go.length) return ask(`<h2>還有這些沒完成</h2><ul>${go.join('')}${l.map(t => `<li>${esc(t)}</li>`).join('')}</ul>${acts('照樣產生', '回去填')}`, () => { setTimeout(() => make(k)); });
+    } else {
+      const l = [];
+      if (!pd.pid) l.push('病歷號'); if (!pd.pname) l.push('姓名'); if (!pd.plan) l.push('計畫名稱');
+      if (!pv.res) l.push('讀數或 TPS 劑量還不能算出結果');
+      if (l.length) return ask(`<h2>還有這些沒填</h2><ul>${l.map(t => `<li>${esc(t)}</li>`).join('')}</ul>${acts('照樣產生', '回去填')}`, () => { setTimeout(() => make(k)); });
+    }
+    return make(k);
+  }
+
+  let made = null;
+  async function make(k) {
+    const btn = $$(`[data-pdf="${k}"]`), say = t => btn.forEach(b => { b.textContent = t; });
+    btn.forEach(b => { b.disabled = true; }); say('準備中…');
+    try {
+      const en = await env(say); let r, name;
+      say('產生中…');
+      if (k === 'mo') {
+        const b = pickBa(), at = [];
+        M.E.forEach(e => { const c = mccOf(e); if (!b[e] && c) at.push({ draw: MCC.page(c, c.file, `${mk}　${ymd(rep.date)}`) }); if (b[e]) ['X', 'Y'].forEach(a => { const p = b[e].cur[a]; if (p) at.push({ bytes: A.files[p.fi].bytes, pages: [p.i] }); }); });
+        lfPages().forEach(p => at.push({ bytes: A.files[p.fi].bytes, pages: [p.i] }));
+        others().forEach(f => at.push({ bytes: f.bytes, pages: Array.from({ length: f.pages[0].n }, (_, i) => i) }));
+        r = await PdfOut.monthly(rep, vm, org(), en, group(at)); name = `${rep.date.slice(2).replace(/-/g, '')}_${mk === 'L1Y' ? 'L1_annual' : mk + '_monthly'}.pdf`;
+      } else { r = await PdfOut.point(Object.keys(pd.same || {}).length ? { ...pd, memo: [pd.memo, '讀數穩定，重複讀數沿用前一次數值。'].filter(Boolean).join(' ') } : pd, pv, org(), en); name = `PointDose_${pd.m}_${pd.date.replace(/-/g, '')}${pd.plan ? '_' + pd.plan.replace(/[^\w\u4e00-\u9fff-]+/g, '_') : ''}.pdf`; }
+      made = { k, name, bytes: r.bytes }; await preview(r);
+      if (r.lost.length) alertBox('有字印不出來', `字型裡沒有這些字：${r.lost.join('、')}，PDF 上會印成〓。`);
+    } catch (e) { console.error(e); alertBox('PDF 沒有產生', '請確認網路有連線，再按一次。填好的資料都還在。'); }
+    btn.forEach(b => { b.disabled = false; }); say('產生 PDF');
+  }
+  function group(a) {                          // 同一個檔案連續的頁一起複製，PDF 比較小
+    const o = []; a.forEach(x => { const l = o[o.length - 1]; if (x.draw) o.push(x); else if (l && l.bytes && l.bytes === x.bytes) l.pages.push(...x.pages); else o.push({ bytes: x.bytes, pages: [...x.pages] }); }); return o;
+  }
+  const alertBox = (t, m) => { ask(`<h2>${esc(t)}</h2><p>${esc(m)}</p><div class="row"><button class="btn main" type="button" data-no>知道了</button></div>`, () => {}); };
+
+  let seen = 0;
+  async function preview(r) {
+    const box = $('#pages'), me = ++seen; box.innerHTML = ''; $('#pvname').textContent = `${made.name}，共 ${r.pages} 頁`; $('#pvsave').textContent = '下載 PDF';
+    $('#pv').showModal();
+    const lib = await getPdfjs(), doc = await lib.getDocument({ data: made.bytes.slice(0), isEvalSupported: false }).promise, w = Math.min(box.clientWidth - 28, 840);
+    for (let i = 1; i <= doc.numPages && me === seen; i++) {
+      const p = await doc.getPage(i), s = w / p.getViewport({ scale: 1 }).width, vp = p.getViewport({ scale: s * Math.min(2, (window.devicePixelRatio || 1) * 1.25) }), c = document.createElement('canvas');
+      c.width = vp.width; c.height = vp.height; c.style.width = w + 'px'; c.setAttribute('role', 'img'); c.setAttribute('aria-label', `第 ${i} 頁`); box.append(c);
+      await p.render({ canvasContext: c.getContext('2d'), canvas: c, viewport: vp }).promise;
+    }
+  }
+  async function give(name, bytes, type) {
+    const blob = new Blob([bytes], { type });
+    if (DL) return DL.save({ filename: name, data: blob });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4);
+  }
+  async function saveFile() {
+    const b = $('#pvsave');
+    try {
+      await give(made.name, made.bytes, 'application/pdf');
+      b.textContent = '已下載';
+      if (made.k === 'mo') { rep.done = Date.now(); rep.at = Date.now(); changed = true; saveNow(); keepPdf(rep.id, made); }
+    } catch (e) { b.textContent = e && e.code === 'declined' ? '下載 PDF' : '沒有下載成功，再按一次'; }
+  }
+
+  // 下載過的月報也存一份到雲端，之後在首頁就能再拿
+  async function keepPdf(id, m) {
+    if (!window.Cloud) return;
+    try { await Cloud.files.savePdf(id, m.bytes); const s = Store.d.reports[id]; if (!s) return; const v = { at: Date.now(), name: m.name }; if (rep && rep.id === id) rep.pdf = v; Store.put('reports', id, { ...s, pdf: v }); } catch (e) { console.error(e); alertBox('PDF 已下載，但沒有存到雲端', '網路恢復後，再按一次「下載 PDF」就會補存。'); }
+  }
+
+  /* ================= 首頁 ================= */
+  const full = r => merge(MODS[r.m].blank(r.id, ''), JSON.parse(JSON.stringify(r))), calc = r => MODS[r.m].run(full(r), { cals: cals(), base: Store.d.base[r.m] });
+  const every = () => Object.values(Store.d.reports).filter(x => MODS[x.m]).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (b.at || 0) - (a.at || 0)));
+  const stale = r => r.pdf && (r.at || 0) - r.pdf.at > 5000;
+  function state(r) {
+    const v = calc(r), all = MODS[r.m].run(MODS[r.m].blank('', r.date), { cals: cals(), base: Store.d.base[r.m] }).left || 1;
+    return { pct: Math.round(Math.max(0, 1 - v.left / all) * 100), cls: v.total, t: v.total === 'fail' ? '有項目不合格' : v.left ? `還有 ${v.left} 格` : r.done ? '合格，已出 PDF' : '填完了，還沒出 PDF' };
+  }
+  function drawHome() {
+    const now = today(), R = every(), P = pd && (pd.pid || pd.beams.some(b => b.r.some(x => !bare(x)))) ;
+    const card = (m, n) => { const o = R.filter(r => r.m === m && r.date.slice(0, n) === now.slice(0, n))[0], s = o && state(o);
+      return `<button type="button" class="card" data-go="${m}" data-id="${o ? esc(o.id) : ''}"><b>${NAME[m]}</b><span class="${s ? s.cls : ''}">${s ? s.t : n === 4 ? '今年還沒做' : '這個月還沒做'}</span><i class="pbar"><i style="width:${s ? s.pct : 0}%"></i></i><small>${o ? esc(ymd(o.date)) : ''}</small><em>${o ? (s.pct === 100 ? '打開' : '繼續填') : '開始'}</em></button>`; };
+    const L = R.filter(r => !flt || r.m === flt);
+    $('#v-home').innerHTML = `<h2 class="mon">${now.slice(0, 4)} 年 ${+now.slice(5, 7)} 月</h2><div class="cards">${card('L1', 7)}${card('L2', 7)}${card('L1Y', 4)}<button type="button" class="card" data-go="PD"><b>Point dose</b><span>${P ? '有一筆還沒清空' : '算完直接出 PDF'}</span><small>病人資料不存檔</small><em>${P ? '繼續填' : '開始'}</em></button></div>
+      <section class="pan"><h2><b>所有報告</b><button class="btn sm" id="xls" type="button"${R.length ? '' : ' disabled'}>匯出 Excel</button></h2>
+      <div class="chips" role="group" aria-label="篩選">${[['', '全部'], ['L1', 'L1 月報'], ['L2', 'L2 月報'], ['L1Y', 'L1 年度']].map(([k, t]) => `<button type="button" data-flt="${k}" aria-pressed="${k === flt}">${t}</button>`).join('')}</div>
+      ${L.length ? `<ul class="reps">${L.map(r => { const s = state(r); return `<li><button type="button" data-go="${r.m}" data-id="${esc(r.id)}"><b>${esc(ymd(r.date) || '沒有日期')}</b><span>${NAME[r.m]}</span><span class="${s.cls}">${s.t}</span></button>${r.pdf ? `<button type="button" class="btn sm" data-getpdf="${esc(r.id)}"${stale(r) ? ' title="這份 PDF 之後，報告有再改過"' : ''}>PDF${stale(r) ? '（舊）' : ''}</button>` : '<i></i>'}</li>`; }).join('')}</ul>` : '<p>還沒有報告。</p>'}</section>`;
+  }
+  function goTo(m, id) {
+    if (m !== 'PD') want = { id: id || undefined }; const h = m === 'PD' ? 'pointdose' : m.toLowerCase();
+    if (location.hash === '#' + h) show(h); else location.hash = h;
+  }
+
+  /* ---------- 匯出 Excel：每台一張結果、一張讀數，一次量測一欄 ---------- */
+  function exportXls() {
+    const keep = [mk, M], S = [], v0 = x => (x === undefined || x === null || String(x).trim() === '' ? '' : /^[-+]?\d*\.?\d+$/.test(String(x).trim()) ? Number(x) : String(x));
+    try {
+      ['L1', 'L2', 'L1Y'].forEach(k => {
+        const R = every().filter(r => r.m === k).reverse().map(full); if (!R.length) return; mk = k; M = MODS[k];
+        const V = R.map(calc), head = n => ['h', n, ...R.map(r => ymd(r.date))], pad = R.map(() => ''), who = [['s', '基本資料', ...pad], ['d', '檢查人員', ...R.map(r => r.insp || '')], ['d', '覆核人員', ...R.map(r => r.rev || '')], ['d', '總評', ...V.map(v => ({ pass: '合格', fail: '不合格' }[v.total] || `還有 ${v.left} 格`))]];
+        const res = [head('結果'), ...who]; histRows().forEach(([t, rows]) => { res.push(['s', t, ...pad]); rows.forEach(([n, f, d]) => res.push(['d', n, ...R.map((r, i) => { const x = f(r, V[i]); return typeof x === 'number' ? (ok(x) ? Number(d === undefined ? x : x.toFixed(d)) : '') : v0(x); })])); });
+        S.push({ name: `${NAME[k]} 結果`, w: [30, 14], fix: 1, rows: res });
+        const box = document.createElement('div'); box.innerHTML = { L1: l1Html, L2: l2Html, L1Y: l1yHtml }[k]().join('');
+        const raw = [head('讀數')], done = new Set(['insp', 'rev', 'date']), G = [];
+        $$('[data-f]', box).forEach(x => { const f = x.dataset.f; if (done.has(f)) return; done.add(f);
+          const h = x.closest('section'), sg = x.closest('tbody') && x.closest('tbody').querySelector('.seg b'), ttl = [h && h.querySelector('h2>b') ? h.querySelector('h2>b').textContent : '', sg ? sg.textContent : ''].filter(Boolean).join('　') || (/^(meter|chamber|T|P|Pu)$/.test(f) ? '儀器與溫壓' : /^fs\./.test(f) ? '平坦性與對稱性' : '其他'), ln = x.closest('.line'), lb = x.closest('label.fd');
+          const n = ({ mlc: '多葉準直儀 ', jaw: '遮檔器 ' }[f.split('.')[0]] || '') + (x.type === 'radio' ? (ln ? ln.firstElementChild.textContent : f) : x.getAttribute('aria-label') || (lb ? lb.firstChild.textContent : f));
+          let g = G.find(z => z.t === ttl); if (!g) G.push(g = { t: ttl, l: [] }); const key = n.trim().replace(/\s*R?\d$/, ''), row = (['d', n.trim(), ...R.map(r => { const y = v0(get(r, f)); return y === 'Y' ? '是' : y === 'N' ? '否' : y; })]);
+          let q = g.l.length; for (let z = g.l.length - 1; z >= 0; z--) if (/R\d$/.test(n) && g.l[z][0] === key) { q = z + 1; break; } g.l.splice(q, 0, [key, row]); });
+        G.forEach(g => raw.push(['s', g.t, ...pad], ...g.l.map(z => z[1])));
+        raw.push(['s', '總評', ...pad], ['d', '總評文字', ...V.map(v => String(v.note || '').replace(/\s*\n\s*/g, ' '))]);
+        S.push({ name: `${NAME[k]} 讀數`, w: [40, 14], fix: 1, rows: raw });
+      });
+      [mk, M] = keep; const QT = { ndw: 'ND,W', nk: 'NK', pelec: 'Pelec' };
+      S.push({ name: '校正紀錄', w: [10, 18, 14, 10, 14, 12, 14, 26], rows: [['h', '種類', '型號', '序號', '係數', '校正日期', '數值', 'Aion', '報告編號'], ...cals().sort((a, b) => (a.kind + a.sn + a.q + a.date < b.kind + b.sn + b.q + b.date ? -1 : 1)).map(c => ['t', c.kind === 'meter' ? '靜電計' : '游離腔', c.model, String(c.sn), QT[c.q] || c.q, ymd(c.date), v0(c.v), v0(c.aion), c.report || ''])] });
+      const B = []; ['L1', 'L2', 'L1Y'].forEach(k => Object.keys(BASES[k]).forEach(b => ((Store.d.base[k] || {})[b] || []).forEach(x => { if (x.at) B.push(['t', NAME[k].slice(0, 2) + (k === 'L1Y' ? ' 年度' : ''), BASES[k][b][0].replace(/<[^>]+>/g, ''), ymd(x.from), v0(x.old), v0(x.v), x.why || '']); })));
+      if (B.length) S.push({ name: '基準值異動', w: [12, 34, 14, 12, 12, 40], rows: [['h', '機器', '項目', '開始使用', '原本', '改成', '原因'], ...B] });
+    } finally { [mk, M] = keep; }
+    return Excel.build(S);
+  }
+
+  /* ---------- 帳號與使用者 ---------- */
+  async function drawAcct() {
+    const C = window.Cloud, box = document.createElement('section'); if (!C || !C.me) return; box.className = 'pan'; box.id = 'acct'; $('#v-calibration').append(box);
+    const row = m => `<div class="line"><span><b>${esc(m.name || m.email)}</b><small class="mailto">${esc(m.email)}</small>${m.ok ? '' : '<small class="away">等你同意</small>'}</span><span class="row">${m.ok ? '' : `<button class="btn main sm" type="button" data-allow="${esc(m.email)}">同意</button>`}${m.email === C.me.email ? '<small>你自己</small>' : `<button class="btn sm" type="button" data-kick="${esc(m.email)}">${m.ok ? '移除' : '不同意'}</button>`}</span></div>`;
+    const put = l => { box.innerHTML = `<h2><b>${C.me.admin ? '使用者' : '帳號'}</b>${C.me.admin ? '<small>新的人先用 Google 登入一次，名字就會出現在這裡</small>' : ''}<button class="btn sm" id="signout" type="button">登出</button></h2>${l.map(row).join('')}`; };
+    put([C.me]); if (C.me.admin) try { put(await C.members()); } catch (e) { box.insertAdjacentHTML('beforeend', '<p class="warn">使用者名單讀不到，請確認網路。</p>'); }
+  }
+
+  /* ================= 換頁與事件 ================= */
+  const mon = () => ['l1', 'l2', 'l1y'].includes(tab);
+  function show(t) {
+    tab = ['l1', 'l2', 'l1y', 'pointdose', 'calibration'].includes(t) ? t : 'home'; document.body.dataset.tab = mon() ? 'fill' : tab; scrollTo(0, 0);
+    $('#v-month').hidden = !mon(); ['home', 'pointdose', 'calibration'].forEach(k => { $('#v-' + k).hidden = k !== tab; });
+    $('#meta').classList.remove('open'); $('#who').setAttribute('aria-expanded', false); if (rep) saveNow(); const w = want; want = null;
+    if (mon() && (w || mk !== tab.toUpperCase() || !rep)) {
+      mk = tab.toUpperCase(); M = MODS[mk]; Store.ls.set('mk', mk);
+      $('#v-month').dataset.m = mk; $('#inspbox').innerHTML = mk === 'L1Y' ? '<input data-f="insp" id="m-insp" list="p-insp" autocomplete="off" aria-label="檢查人員">' : '<select data-f="insp" id="m-insp" aria-label="檢查人員"></select>'; more = false; $('#v-month').dataset.form = mk; panel(false); $('#file').accept = mk === 'L1' ? '.pdf,.mcc' : 'application/pdf,.pdf';
+      if (w) openRep(w.id); else if (last[mk] && Store.d.reports[last[mk]]) openRep(last[mk]); else first();
+    }
+    $$('.bar nav a').forEach(a => { if (a.hash === '#' + (tab === 'home' ? '' : tab) || (tab === 'home' && a.hash === '#home')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    refresh();
+  }
+  function refresh() {
+    $('#p-insp').innerHTML = ppl('insps').map(p => `<option value="${esc(p)}">`).join('');
+    if (mon() && rep && !changed && !Store.d.reports[rep.id] && ['meter', 'chamber'].some(k => rep[k] && gone(rep[k], k, mk))) rep = fresh();
+    if (mon() && rep) { load($('#v-month'), rep); paintMo(); showFiles(); }
+    if (tab === 'pointdose') { if (!pd) newPd(); drawPd(); }
+    if (tab === 'calibration') { drawCal(); drawAcct(); }
+    if (tab === 'home') drawHome();
+  }
+
+  document.addEventListener('input', e => {
+    const x = e.target, f = x.dataset.f, h = x.closest('[data-form]');
+    if (x.id === 'note') { rep.note = x.value; touch(); return; }
+    if (x.dataset.org) { const o = { ...org() }, k = x.dataset.org; o[k] = /^(insps|revs)$/.test(k) ? x.value.split(/[、,，\s]+/).filter(Boolean) : x.value.trim(); clearTimeout(orgTimer); orgTimer = setTimeout(() => Store.put('conf', 'org', o), 700); Store.d.conf.org = o; return; }
+    if (!f || !h) return;
+    if (h.dataset.form !== 'pd') {
+      set(rep, f, x.value); third(rep, f, h); const m = mk === 'L2' && f.match(/^lf\.(\w+)\.[LR](\w\d)$/); if (m) rep.lf[m[1]]['D' + m[2]] = '';     // 手動改過，就不用報告的 R−L
+      touch(); if (f === 'date') { showFiles(); pullMonth(); }
+    } else {
+      if (x.type !== 'radio' || x.checked) { set(pd, f, x.value); third(pd, f, h); }
+      if (f === 'm') { if (!PD.MACH[pd.m].e.includes(pd.e)) pd.e = '6X'; }
+      if (f === 'm' || f === 'e') { drawPd(); $(`#pd-${f}-${x.value}`).focus(); } else paintPd();
+    }
+  });
+  document.addEventListener('change', e => {
+    const x = e.target;
+    if (x.id === 'rlist') { saveNow(); openRep(x.value); }
+    if (x.id === 'file') { take([...x.files]); x.value = ''; }
+    if (x.id === 'pd-sw') { pd.sw = x.checked ? 'Y' : 'N'; paintPd(); }
+    if (x.dataset.pick) { A.pick[x.dataset.pick] = x.value; apply(true, false); Store.files.set(rep.id, A); load($('#v-month'), rep); touch(); showFiles(); }
+  });
+  document.addEventListener('click', e => {
+    const x = e.target.closest('button'); if (!x) return; const q = x.dataset;
+    if (q.b) editBase(q.doc, q.b);
+    else if (q.pdf) wantPdf(q.pdf);
+    else if (q.tab) turn(+q.tab, true);
+    else if (q.sec) { dlg.close(); turn(pageOf(q.sec)); $('#s-' + q.sec).scrollIntoView({ block: 'start' }); }
+    else if (q.rm) { A.files.splice(+q.rm, 1); Store.files.set(rep.id, A); showFiles(); }
+    else if (q.delbeam) { const d = +q.delbeam, s = {}; Object.keys(pd.same || {}).forEach(k => { const p = k.split('.'), n = +p[1]; if (n !== d) { if (n > d) p[1] = n - 1; s[p.join('.')] = 1; } }); pd.same = s; pd.beams.splice(d, 1); drawPd(); }
+    else if (q.delcal) ask(`<h2>刪除這筆校正？</h2><p>用到這筆係數的報告，重新產生時會改用別筆。</p>${acts('刪除')}`, () => { Store.del('cal', q.delcal); refresh(); });
+    else if (x.id === 'choose' || 'choose' in q) $('#file').click();
+    else if (x.id === 'fbtn') panel($('#drop').hidden);
+    else if (x.id === 'who') { const on = $('#meta').classList.toggle('open'); x.setAttribute('aria-expanded', on); }
+    else if (x.id === 'rnew') { saveNow(); newRep(); }
+    else if (q.carry) keepLast(+q.carry);
+    else if (q.open) { saveNow(); openRep(q.open); $('#rlist').value = q.open; }
+    else if (x.id === 'hmore') { more = !more; paintHist(); }
+    else if (x.id === 'rdel') ask(`<h2>刪除 ${esc(ymd(rep.date))} 這份報告？</h2><p>刪除後不能復原。</p>${acts('刪除')}`, () => { clearTimeout(timer); changed = false; const id = rep.id; Store.files.del(id); Store.del('reports', id); first(); });
+    else if (x.id === 'autonote') { rep.note = null; touch(); }
+    else if (x.id === 'addbeam') { if (pd.beams.length === 1 && pd.beams[0].n === '整個計畫') pd.beams[0].n = 'Arc 1'; pd.beams.push(PD.beam('Arc ' + (pd.beams.length + 1))); drawPd(); $(`#pd-beams-${pd.beams.length - 1}-tps`).focus(); }
+    else if (x.id === 'pdnext') ask(`<h2>清空病人與讀數？</h2><p>儀器、溫度氣壓和假體會留著。</p>${acts('清空')}`, () => { newPd(true); drawPd(); $('#pd-pid').focus(); });
+    else if ('kit' in q) { x.closest('.shut').classList.remove('shut'); $(`#${mk.toLowerCase()}-T`).focus(); }
+    else if (q.go) goTo(q.go, q.id);
+    else if ('flt' in q) { flt = q.flt; drawHome(); $(`[data-flt="${flt}"]`).focus(); }
+    else if (q.getpdf) { const s = Store.d.reports[q.getpdf], t = x.textContent; x.disabled = true; x.textContent = '下載中…'; Cloud.files.getPdf(q.getpdf).then(b => give(s.pdf.name, b, 'application/pdf')).then(() => { x.textContent = t; x.disabled = false; }, () => { x.textContent = '再按一次'; x.disabled = false; }); }
+    else if (x.id === 'xls') { try { give(`加速器QA_${today().replace(/-/g, '')}.xlsx`, exportXls(), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); } catch (e) { console.error(e); alertBox('Excel 沒有產生', '資料都還在，請再按一次。'); } }
+    else if (x.id === 'signout') { const n = Store.unsent; ask(`<h2>登出？</h2><p>${n ? `還有 ${n} 筆沒傳到雲端，現在登出會不見。請先連上網路等它存好。` : '這台電腦上暫存的資料會清掉，雲端的不受影響。'}</p>${acts(n ? '還是要登出' : '登出')}`, () => { Cloud.signOut(); }); }
+    else if (q.allow) { x.disabled = true; Cloud.allow(q.allow).then(refresh, () => { x.disabled = false; alertBox('沒有成功', '請確認網路後再按一次。'); }); }
+    else if (q.kick) ask(`<h2>移除 ${esc(q.kick)}？</h2><p>他就看不到資料了。之後再登入，要你重新同意。</p>${acts('移除')}`, () => { Cloud.remove(q.kick).then(refresh, () => alertBox('沒有成功', '請確認網路後再按一次。')); });
+    else if (q.away) { setOut(q.away, out1(q.away).length ? [] : [...new Set(cals().filter(c => c.sn === q.away).map(c => c.q))]); refresh(); }
+    else if (x.id === 'addcal') addCal();
+    else if (x.id === 'pvsave') saveFile();
+    else if (x.id === 'pvclose') $('#pv').close();
+  });
+  steps.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); turn(pg + d); $('#tab-' + pg).focus(); });
+  // Enter 跳下一格：讀數表往下走，其他表往右走
+  document.addEventListener('keydown', e => {
+    const x = e.target; if (x.tagName !== 'INPUT' || !x.dataset.f || e.isComposing) return;
+    const dy = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (dy && x.closest('td')) {              // 上下鍵：同一欄的上一格、下一格
+      const c = x.closest('td').cellIndex, col = [...x.closest('table').rows].map(r => r.cells[c] && r.cells[c].querySelector('input:not(:disabled)')).filter(i => i && i.offsetParent), t = col[col.indexOf(x) + dy];
+      if (t) { e.preventDefault(); t.focus(); t.select(); } return;
+    }
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const rt = x.closest('[data-form]'), all = $$('input[data-f]:not([type=radio]):not(:disabled)', x.closest('.pg') || rt).filter(i => i.offsetParent && (i === x || !i.classList.contains('txt') && !i.classList.contains('same'))), t = x.closest('table'); let list = all;
+    if (t && t.hasAttribute('data-down')) {
+      const bs = [...t.tBodies], seq = t.dataset.down === 'seg', pos = i => { const b = i.closest('tbody'); return [i.closest('td').cellIndex, i.closest('tr').rowIndex, seq ? bs.indexOf(b) : b.id === 'x80' ? 1 : 0]; }, inT = all.filter(i => t.contains(i)).sort((a, b) => { const p = pos(a), q = pos(b); return p[2] - q[2] || p[0] - q[0] || p[1] - q[1]; });
+      const at = all.indexOf(all.find(i => t.contains(i))); list = [...all.slice(0, at), ...inT, ...all.slice(at + inT.length)];
+    }
+    let n = list[list.indexOf(x) + 1];
+    if (!n && mon() && x.closest('.pg') && pg < M.TABS.length - 2) { turn(pg + 1, true); n = $$('.pg:not([hidden]) input[data-f]:not([type=radio]):not(:disabled)')[0]; }
+    if (n) { n.focus(); if (n.select && n.type !== 'date') n.select(); }
+  });
+  const drop = $('#drop');
+  ['dragover', 'drop'].forEach(k => window.addEventListener(k, e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); if (mon()) panel(true); drop.classList.toggle('over', k === 'dragover' && mon()); if (k === 'drop' && mon()) take([...e.dataTransfer.files]); } }));
+  window.addEventListener('dragleave', e => { if (!e.relatedTarget) drop.classList.remove('over'); });
+  window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+  window.addEventListener('pagehide', () => { if (rep) saveNow(); });
+  $('#pv').addEventListener('close', () => { seen++; });
+
+  /* ================= 開始 ================= */
+  function first() {                           // 開最近一份還沒出 PDF 的；都出過就開新的
+    const r = Object.values(Store.d.reports).filter(x => x.m === mk && !x.done && !x.old).sort((a, b) => (b.at || 0) - (a.at || 0))[0];
+    openRep(r && r.id);
+  }
+  function boot(h) {
+    h = h && h.v === 1 ? h : {};
+    if (h.pd) pd = h.pd;
+    const snap = () => ({ v: 1, rid: rep && rep.id, pd }); if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(snap);
+    show(location.hash.slice(1));
+    const back = () => rep && h.rid && Store.d.reports[h.rid] && Store.d.reports[h.rid].m === mk; let picked = !!back(); if (picked) openRep(h.rid);
+    Store.start(c => {
+      if (!rep) { if (tab !== 'calibration' || !(document.activeElement && document.activeElement.dataset.org)) refresh(); return; }
+      if (c === 'reports') {
+        const s = Store.d.reports[rep.id];
+        if (!picked && !changed) { picked = Object.keys(Store.d.reports).length > 0; if (back()) openRep(h.rid); else first(); }
+        else if (s && !changed && (s.at || 0) > (rep.at || 0)) { rep = merge(M.blank(rep.id, ''), s); if (mon()) { load($('#v-month'), rep); paintMo(); } }   // 另一台筆電改的
+        listReps(); if (tab === 'home') drawHome();
+      } else if (!dlg.open || c === 'conf') { if (!(tab === 'calibration' && document.activeElement && document.activeElement.dataset.org)) refresh(); }
+    }, m => { const bad = $('#sync2'); bad.hidden = !['slow', 'local', 'error'].includes(m); $('#sync').textContent = bad.textContent = { cloud: '已存到雲端', saving: '儲存中…', slow: '還連不上雲端，先存在這台電腦', local: '沒有連上雲端，只存在這台電腦', error: '雲端存檔失敗，先存在這台電腦' }[m] || '連線中…'; });
+    if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { DL = d; }, () => {});
+  }
+  const hot = window.claude && window.claude.hot;
+  if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
+})();

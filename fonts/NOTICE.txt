@@ -1,0 +1,5 @@
+字型授權
+
+kai.ttf 與 ext/*.ttf：全字庫正楷體 TW-Kai 98.1；sung.ttf 與 half.ttf：全字庫正宋體 TW-Sung 98.1（數位發展部 CNS11643 全字庫），SIL Open Font License 1.1，已縮減字數並移除 hinting。授權全文見 TW-Kai-OFL.txt。
+serif.ttf、serif-bold.ttf、serif-bi.ttf：Liberation Serif 2.1.5，SIL Open Font License 1.1，已縮減字數並移除 hinting。
+sans.ttf、sans-bold.ttf：Noto Sans CJK TC，SIL Open Font License 1.1，已縮減字數並轉為 TrueType 外框。
