@@ -296,7 +296,7 @@ tr.pt{background:light-dark(#eef5fd,#15243a)}tr.el{background:light-dark(#fdf2e3
   <!-- 月報，L1、L2 共用 -->
   <div id="v-month">
     <div class="top">
-      <a class="back" href="#home" aria-label="回首頁">‹</a><b id="ttl"></b><select id="rlist" aria-label="選報告"></select>
+      <a class="back" href="#home" aria-label="回首頁">‹</a><b id="ttl"></b><select id="ryear" aria-label="年度" hidden></select><select id="rlist" aria-label="選報告"></select>
       <div id="meta"><label>檢查日期<input type="date" data-f="date" id="m-date"></label><label>檢查<span id="inspbox"></span></label><label class="nofix">覆核<select data-f="rev" id="m-rev" aria-label="覆核人員"></select></label><span class="acts"><button class="btn main pdfm" data-pdf="mo" type="button">產生 PDF</button><button class="btn" id="fbtn" type="button" aria-expanded="false" aria-controls="drop">附件</button><button class="btn ic" id="rnew" type="button">開新的</button><button class="btn ic" id="rdel" type="button">刪除</button></span></div>
       <span class="grow"></span>
       <span id="total" role="status"></span>
@@ -344,6 +344,6 @@ tr.pt{background:light-dark(#eef5fd,#15243a)}tr.el{background:light-dark(#fdf2e3
 <script src="js/ctread.js?v=4"></script>
 <script src="js/excel.js?v=4"></script>
 <script src="js/store.js?v=4"></script>
-<script src="js/app.js?v=8"></script>
+<script src="js/app.js?v=9"></script>
 </body>
 </html>

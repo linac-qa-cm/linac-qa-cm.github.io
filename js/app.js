@@ -340,7 +340,9 @@
   function listReps() {
     const r = Object.values(Store.d.reports).filter(x => x.m === rk && !x.ext).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (b.at || 0) - (a.at || 0)));
     if (!r.some(x => x.id === rep.id)) r.unshift(rep);
-    $('#rlist').innerHTML = r.map(x => `<option value="${esc(x.id)}">${esc(ymd(x.date) || '沒有日期')}${x.id === rep.id && !Store.d.reports[x.id] ? '（新的）' : x.old ? '（舊資料）' : x.draft ? '（暫存）' : x.done ? '（已出 PDF）' : x.fin ? '（完成）' : ''}</option>`).join('');
+    const yOf = x => (x.date || today()).slice(0, 4), yr = yOf(rep), ys = [...new Set(r.map(yOf))].sort().reverse();   // 日期選單只列同一年，年度另外選
+    $('#ryear').innerHTML = ys.map(y => `<option value="${y}">${y}</option>`).join(''); $('#ryear').value = yr; $('#ryear').hidden = ys.length < 2;
+    $('#rlist').innerHTML = r.filter(x => x.id === rep.id || yOf(x) === yr).map(x => `<option value="${esc(x.id)}">${esc(ymd(x.date) || '沒有日期')}${x.id === rep.id && !Store.d.reports[x.id] ? '（新的）' : x.draft ? '（暫存）' : x.done ? '（已出 PDF）' : x.fin ? '（完成）' : ''}</option>`).join('');
     $('#rlist').value = rep.id; $('#rdel').disabled = !Store.d.reports[rep.id];
   }
 
@@ -991,6 +993,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
   document.addEventListener('change', e => {
     const x = e.target;
     if (x.id === 'rlist') { saveNow(); openRep(x.value); }
+    if (x.id === 'ryear') { const n = Object.values(Store.d.reports).filter(z => z.m === rk && !z.ext && (z.date || '').startsWith(x.value)).sort((a, b) => (a.date < b.date ? 1 : -1))[0]; if (n) { saveNow(); openRep(n.id); } }
     if (x.id === 'putf') { putPdf([...x.files]); x.value = ''; }
     if (x.dataset.plan) { const p = { ...(Store.d.conf.plan || {}) }; if (x.value) p[x.dataset.plan] = x.value; else delete p[x.dataset.plan]; Store.put('conf', 'plan', p); drawHome(); }
     if (x.dataset.dz) { dz[x.dataset.dz] = x.value; drawDose(); }
