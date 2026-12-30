@@ -74,7 +74,7 @@
     const a = ((doc || {})[key] || []).slice().sort((x, y) => (x.from < y.from ? -1 : 1));
     if (!a.length) return null;
     const hit = a.filter(x => !date || x.from <= date);
-    return hit.length ? hit[hit.length - 1] : a[0];
+    return hit.length ? hit[hit.length - 1] : a[0].src ? null : a[0];   // 之後才由檢測設的基準，不回頭用在更早的報告
   }
 
   const api = { num, ok, rnd, fix, sgn, avg, mmHg, ctp, ngas, dose21, kq, cf51, cf51e, dose51, d80, pick, base };

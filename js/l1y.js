@@ -20,6 +20,7 @@
   EL.forEach(e => CONE.forEach(k => { BASE[`kf_${e}_${k}`] = [`A3-25 ${e} ${k}*${k} 電子錐因子參考值`, null]; }));
   PH.forEach(e => { BASE['q_' + e] = [`A3-26 ${e} 參考值`, 4]; });
   EL.forEach(e => { BASE['rp_' + e] = [`A3-26 ${e} R80 處 % 參考值`, 0]; });
+  EL.forEach(e => { BASE['rd_' + e] = [`A3-26 ${e} R80 基準深度 (mm)`, 2]; });
   PH.forEach(e => ['a', 'b'].forEach(k => { BASE[`t${k}_${e}`] = [`A3-31 ${e} 穿透率 ${k.toUpperCase()} 參考值 (%)`, 2]; }));
 
   function blank(id, date) {
@@ -135,7 +136,7 @@
     if (ok(rv) && rv > 1) no('y9', 'rep', `A3-32 葉片位置再現性 ${less(rs)} mm（容許值 1 mm）`);
 
     const n = need(rep), r = L2.judge(SEC, n, fail, s => s === 'y0' && (tip.meter || tip.chamber));
-    const auto = L2.words('數值皆符合標準並建立基準值。', r, fails, L2.changes(ctx.base, rep.id, BASE));
+    const auto = L2.words('數值皆符合標準並建立基準值。', r, fails, L2.changes(ctx.own || ctx.base, rep.id, BASE));
     return { o, bad, tip, st: r.st, need: n, left: r.left, total: r.total, fails, info, auto, note: rep.note === null || rep.note === undefined ? auto : rep.note };
   }
 

@@ -59,9 +59,9 @@
   const files = {
     async put(id, v) {
       const m = { at: v.at, pick: v.pick, files: [] };
-      for (const f of v.files) { let key = null; if (f.bytes) { key = `${await hash(f.bytes)}.${f.ext || 'pdf'}`; const p = `${id}/${key}`; if (!sent.has(p)) { await up(p, f.bytes, f.ext === 'jpg' ? 'image/jpeg' : 'application/pdf'); sent.add(p); } } m.files.push({ name: f.name, pages: f.pages, key, ext: f.ext }); }
+      for (const f of v.files) { let key = null; if (f.bytes) { key = `${await hash(f.bytes)}.${f.ext || 'pdf'}`; const p = `${id}/${key}`; if (!sent.has(p)) { await up(p, f.bytes, f.ext === 'jpg' ? 'image/jpeg' : f.ext === 'mcc' ? 'application/octet-stream' : 'application/pdf'); sent.add(p); } } m.files.push({ name: f.name, pages: f.pages, key, ext: f.ext }); }
       await up(`${id}/meta.json`, JSON.stringify(m), 'application/json');
-      const keep = new Set(m.files.map(f => f.key)), all = must(await box().list(id)); const rm = all.map(x => x.name).filter(n => /^[0-9a-f]{24}\.(pdf|jpg)$/.test(n) && !keep.has(n)).map(n => `${id}/${n}`);
+      const keep = new Set(m.files.map(f => f.key)), all = must(await box().list(id)); const rm = all.map(x => x.name).filter(n => /^[0-9a-f]{24}\.(pdf|jpg|mcc)$/.test(n) && !keep.has(n)).map(n => `${id}/${n}`);
       if (rm.length) { must(await box().remove(rm)); rm.forEach(p => sent.delete(p)); }
     },
     async get(id, local) {

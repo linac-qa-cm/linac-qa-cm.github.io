@@ -32,6 +32,7 @@
   EL.forEach(e => { BASE['d80_' + e] = [`A2-6 ${e} d80 深度 (mm)`, 0]; });
   EL.forEach(e => { BASE['plate_' + e] = [`A2-6 ${e} d80 加板代號`, null]; });
   EL.forEach(e => { BASE['r80_' + e] = [`A2-6 ${e} 參考值`, 4]; });
+  E.forEach(e => { BASE['od_' + e] = [`${e} 輸出劑量基準 (cGy)`, 2]; });      // 維修後、年度校驗後量到的輸出，只拿來比較
   E.forEach(e => FLAT.forEach(([k, t]) => { BASE[k + '_' + e] = [`A2-7 ${e} ${t} 參考值`, 2]; }));
   VK.forEach(k => { BASE['v_' + k] = [`A2-17 G${k.slice(0, -2)} ${k.slice(-2)} 參考速度 (cm/sec)`, 3]; });
 
@@ -100,7 +101,7 @@
     E.forEach(e => {
       a[e] = avg(rep.r[e]); o['avg.' + e] = fix(a[e], 2);
       const d = C.dose21(a[e], c, pe, ng, Bn('c_' + e)), er = d - 100;
-      o['dose.' + e] = fix(d, 2); o['mu.' + e] = fix(d / 100, 4); o['err.' + e] = sgn(er, 2);
+      o['dose.' + e] = fix(d, 2); o['mu.' + e] = fix(d / 100, 4); o['err.' + e] = sgn(er, 2); o['odd.' + e] = sgn((d / Bn('od_' + e) - 1) * 100, 2);
       if (ok(er) && Math.abs(rnd(er, 2)) > 2) no('a1', 'err.' + e, `${/X/.test(e) ? 'A2-1' : 'A2-4'} ${e} 輸出劑量誤差 ${sgn(er, 2)}%（容許值 ±2%）`);
     });
 
@@ -189,7 +190,7 @@
     });
 
     const n = need(rep), r = judge(SEC, n, fail, s => (s === 'a1' && (tip.meter || tip.chamber)) || (s === 'a6' && fail.a6x));
-    const auto = [words('測試結果皆符合標準。', r, fails, changes(ctx.base, rep.id, BASE)), twice(rep, [['r', '輸出劑量', E], ['p15', 'A2-5', PH], ['d80', 'A2-6', EL]])].filter(Boolean).join('\n');
+    const auto = [words('測試結果皆符合標準。', r, fails, changes(ctx.base, rep.id, BASE, ctx.since, rep.date)), twice(rep, [['r', '輸出劑量', E], ['p15', 'A2-5', PH], ['d80', 'A2-6', EL]])].filter(Boolean).join('\n');
     return { o, bad, tip, st: r.st, need: n, left: r.left, total: r.total, fails, info, auto, note: rep.note === null || rep.note === undefined ? auto : rep.note };
   }
 
@@ -224,7 +225,7 @@
   }
 
   // 這份報告改過的基準值，自動寫進分析及評估；同一個原因的放在一起
-  function changes(doc, rid, BASE) {
+  function changes(doc, rid, BASE, since, date) {
     const g = new Map();
     Object.keys(BASE).forEach(k => ((doc || {})[k] || []).forEach(x => {
       if (!x.rid || x.rid !== rid) return;
@@ -232,7 +233,16 @@
       if (!g.has(y)) g.set(y, []);
       g.get(y).push(`${BASE[k][0]} ${w(x.old)} 改為 ${w(x.v)}`);
     }));
-    return [...g].map(([y, l]) => l.join('、') + (y ? `（${y}）` : ''));
+    return [...g].map(([y, l]) => l.join('、') + (y ? `（${y}）` : '')).concat(since === undefined ? [] : renew(doc, rid, BASE, since, date));
+  }
+  // 上一份報告之後，由維修後或年度校驗後檢測重做的基準：每次檢測寫一句
+  function renew(doc, rid, BASE, since, date) {
+    const g = new Map(), nm = k => (k.startsWith('od_') ? '輸出劑量' : /^(tref|pdd)_/.test(k) ? 'A2-5' : k.startsWith('r80_') ? 'A2-6' : /^[fs][xy]_/.test(k) ? '平坦性與對稱性' : '');
+    Object.keys(BASE).forEach(k => ((doc || {})[k] || []).forEach(x => {
+      if (!x.src || x.rid === rid || x.from > date || x.from <= since || !nm(k)) return;
+      const y = `${String(x.day || x.from).replace(/-/g, '.')} ${x.src}後重做`, m = g.get(y) || g.set(y, new Map()).get(y), e = k.split('_')[1].replace('8FFF', '6FFF'); m.set(nm(k), (m.get(nm(k)) || new Set()).add(e));
+    }));
+    return [...g].map(([y, m]) => `${y}${[...m].map(([n, es]) => `${n}（${[...es].join('、')}）`).join('、')}的基準值`);
   }
 
   const api = { E, PH, EL, JAW, FS, FS2, VK, ANG, FLAT, SEC, TABS, ADD15, BASE, blank, run, need, speed, judge, words, changes, twice };

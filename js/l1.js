@@ -29,6 +29,7 @@
   PH.forEach(e => { BASE['tpr_' + e] = [`A2-1 ${e} TPR(I5/I10)`, 3]; BASE['ir_' + e] = [`A2-5 ${e} TPR(I15/I10)`, 3]; BASE['tref_' + e] = [`A2-5 ${e} 參考值 TPR15/5`, 3]; });
   EL.forEach(e => { BASE['d80_' + e] = [`A2-6 ${e} d80 深度 (mm)`, 0]; BASE['r80_' + e] = [`A2-6 ${e} 參考值`, 4]; });
   FE.forEach(e => flat(e).forEach(([k, t]) => { BASE[`${k}_${e}`] = [`A2-7 ${nameOf(e, t)} 參考值`, /FFF/.test(e) && k[0] === 'f' ? null : 2]; }));
+  E.forEach(e => { BASE['od_' + e] = [`${e} 輸出劑量基準 (cGy)`, 2]; });      // 維修後、年度校驗後量到的輸出，只拿來比較
   BASE.flatdate = ['A2-7 基準值日期', null];
   BASE.mlcref = ['A2-17 參考速度 (cm/sec)', null];
 
@@ -84,7 +85,7 @@
       const cf = x ? C.cf51e(nd, b('i50'), b('kecal'), b('pgr'), b('ppol'), b('pion')) : C.cf51(nd, b('dd'), b('pion'), b('ppol'));
       a[e] = avg(rep.r[e]);
       const d = C.dose51(a[e], c, pe, cf, b('sw')) / (x ? 1 : b('tpr')), er = d - 100;
-      o['avg.' + e] = fix(a[e], 2); o['cf.' + e] = fix(cf, 3); o['dose.' + e] = fix(d, 2); o['err.' + e] = ok(er) ? fix(er, 2) + '%' : '';
+      o['avg.' + e] = fix(a[e], 2); o['cf.' + e] = fix(cf, 3); o['dose.' + e] = fix(d, 2); o['err.' + e] = ok(er) ? fix(er, 2) + '%' : ''; o['odd.' + e] = C.sgn((d / Bn('od_' + e) - 1) * 100, 2);
       if (ok(er) && Math.abs(rnd(er, 2)) > 2) no('a1', 'err.' + e, `${x ? 'A2-4' : 'A2-1'} ${e} 輸出劑量誤差 ${fix(er, 2)}%（容許值 ±2%）`);
     });
 
@@ -165,7 +166,7 @@
     });
 
     const n = need(rep), r = L2.judge(SEC, n, fail, s => (s === 'a1' && (tip.meter || tip.chamber)) || (s === 'a6' && fail.a6x));
-    const auto = [L2.words('結果均符合標準。', r, fails, L2.changes(ctx.base, rep.id, BASE)), L2.twice(rep, [['r', '輸出劑量', E], ['i5', 'A2-5', PH], ['d80', 'A2-6', EL]])].filter(Boolean).join('\n');
+    const auto = [L2.words('結果均符合標準。', r, fails, L2.changes(ctx.base, rep.id, BASE, ctx.since, rep.date)), L2.twice(rep, [['r', '輸出劑量', E], ['i5', 'A2-5', PH], ['d80', 'A2-6', EL]])].filter(Boolean).join('\n');
     return { o, bad, tip, st: r.st, need: n, left: r.left, total: r.total, fails, info, auto, note: rep.note === null || rep.note === undefined ? auto : rep.note };
   }
   const dec = s => (String(s).trim().split('.')[1] || '').length;

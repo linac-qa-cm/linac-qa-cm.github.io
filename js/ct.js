@@ -464,7 +464,7 @@ const list=m=>Object.values(Store.d.reports).filter(x=>x.m===m&&!x.ext).sort((a,
 const prev=r=>list(r.m).filter(x=>x.id!==r.id&&x.date<=(r.date||"9999"))[0];
 const eng=()=>ENGS[DEFM[rep.m].sec];
 function fresh(m){
-  const D=DEFM[m], p=list(m)[0], r={id:m+"-"+Date.now().toString(36),m,date:today(),d:{},S:{},ov:"合格",st:{},left:99};
+  const D=DEFM[m], p=list(m)[0], r={id:m+"-"+Date.now().toString(36),m,date:today(),d:{},S:{},ov:"合格",st:{},left:99,draft:1};
   if(p){ r.S=copy(p.S); Object.entries(p.d).forEach(([k,v])=>{ if(k===D.rev||k===D.by||(v&&k!==D.note&&!/[\d<>≦≤]/.test(v))) r.d[k]=v; }); }   // 功能正常、合格這種文字照上次；數字不帶
   r.d[D.date]=dot(r.date); r.d[D.note]=D.text; return r;
 }
@@ -476,11 +476,16 @@ function open(m,id){
 }
 function head(){
   const m=rep.m, L=list(m); if(!L.some(x=>x.id===rep.id)) L.unshift(rep);
-  $("rlist").innerHTML=L.map(x=>'<option value="'+x.id+'">'+(dot(x.date)||"沒有日期")+(Store.d.reports[x.id]?"":"（新的）")+"</option>").join(""); $("rlist").value=rep.id;
+  $("rlist").innerHTML=L.map(x=>'<option value="'+x.id+'">'+(dot(x.date)||"沒有日期")+(!Store.d.reports[x.id]?"（新的）":x.draft?"（暫存）":x.fin?"（完成）":"")+"</option>").join(""); $("rlist").value=rep.id;
   $("ttl").textContent=DEFM[m].name; $("rdel").disabled=!Store.d.reports[rep.id]; total();
 }
-function total(){ const n=blankN(eng()), t=$("total"); t.textContent=n?"還有 "+n+" 格":eng().ov; t.className=n?"":eng().ov==="合格"?"pass":"fail"; return n; }
-function touch(){ if(!rep) return; changed=true; clearTimeout(timer); timer=setTimeout(saveNow,700); total(); }
+function total(){ const n=blankN(eng()), t=$("total"); t.textContent=n?"還有 "+n+" 格":eng().ov; t.className=n?"":eng().ov==="合格"?"pass":"fail"; stat(); return n; }
+/* 暫存、完成存檔：完成後又改，就回到暫存；沒有標記的舊報告照原本的方式開和印 */
+function stat(){ if(!rep) return; const s=$("stat"), d=new Date(rep.kept||0); s.className=rep.fin?"fin":rep.draft?"dr":""; s.textContent=rep.fin?"已完成":rep.again?"改過了，要再完成存檔":rep.draft?(rep.kept?"暫存 "+p2(d.getHours())+":"+p2(d.getMinutes()):"暫存中"):""; $("bfin").classList.toggle("main",!!rep.draft); $("bprint").classList.toggle("main",!!rep.fin||!rep.draft); }
+function saveDraft(){ if(!rep.fin){ rep.draft=1; rep.kept=Date.now(); } changed=true; saveNow(); head(); const b=$("bdraft"); b.textContent="已暫存"; setTimeout(()=>{b.textContent="暫存";},1800); }
+function lacks(){ const n=total(), D=DEFM[rep.m], l=[]; if(n) l.push("還有 "+n+" 格沒填"); if(!eng().gs(D.by)) l.push("檢查人員空白"); if(!eng().gs(D.rev)) l.push("覆核人員空白"); return l; }
+function finish(ask){ const l=lacks(); if(l.length&&!confirm(l.join("、")+"。\n要照樣完成存檔嗎？")) return false; if(!l.length&&ask&&!confirm("這份還在暫存。要完成存檔並列印嗎？")) return false; delete rep.draft; delete rep.again; rep.fin=Date.now(); changed=true; saveNow(); head(); return true; }
+function touch(auto){ if(!rep) return; if(rep.fin&&auto!==true){ delete rep.fin; rep.draft=1; rep.again=1; } changed=true; clearTimeout(timer); timer=setTimeout(saveNow,700); total(); }
 function saveNow(){
   clearTimeout(timer); if(!changed||!rep) return; changed=false; const D=DEFM[rep.m], isNew=!Store.d.reports[rep.id], was=rep.date; eng().read(rep);
   const v=rep.d[D.date]; if(/^\d{4}\.\d{2}\.\d{2}$/.test(v)) rep.date=iso(v);
@@ -514,9 +519,8 @@ const TITLE0=document.title;
 addEventListener("beforeprint",()=>{ if(document.body.classList.contains("editing")) togglePen(); setView("form"); if(changed) saveNow(); document.title=printName(); fitCells(); });
 addEventListener("afterprint",()=>{ document.title=TITLE0; });
 function doPrint(){
-  const n=total(), D=DEFM[rep.m], l=[]; if(n) l.push("還有 "+n+" 格沒填"); if(!eng().gs(D.by)) l.push("檢查人員空白"); if(!eng().gs(D.rev)) l.push("覆核人員空白");
-  if(l.length&&!confirm(l.join("、")+"。\n要照樣列印嗎？")) return;
-  if(!n){ rep.done=Date.now(); touch(); } window.print();
+  const n=total(), l=lacks(); if(rep.draft){ if(!finish(true)) return; } else if(l.length&&!confirm(l.join("、")+"。\n要照樣列印嗎？")) return;
+  if(!n){ rep.done=Date.now(); touch(true); } window.print();
 }
 
 /* ---------- 開始 ---------- */
@@ -525,7 +529,7 @@ document.querySelectorAll("textarea.f").forEach(t=>t.addEventListener("input",()
 const on=(id,f)=>{$(id).addEventListener("click",f);};
 on("btnPen",togglePen); on("blog",()=>{$("logdlg").style.display="block"; $("lauthor").value=Store.ls.get("author")||""; logRender();}); on("lclose",()=>{$("logdlg").style.display="none";}); on("ladd",logAdd);
 on("rcancel",()=>{$("rdlg").style.display="none";}); on("rsave",()=>{ Store.put("conf","org",{...org(),[ROLE[RROLE][0]]:[...new Set($("rtext").value.split("\n").map(x=>x.trim()).filter(Boolean))]}); $("rdlg").style.display="none"; });
-on("rnew",newRep); on("rdel",delRep); on("bprint",doPrint); on("vform",()=>setView("form")); on("vhist",()=>setView("hist"));
+on("rnew",newRep); on("rdel",delRep); on("bprint",doPrint); on("bdraft",saveDraft); on("bfin",()=>finish()); on("vform",()=>setView("form")); on("vhist",()=>setView("hist"));
 $("rlist").addEventListener("change",e=>open(rep.m,e.target.value));
 $("hist").addEventListener("click",e=>{ const b=e.target.closest("[data-open]"); if(b) open(rep.m,b.dataset.open); });
 addEventListener("pagehide",saveNow);
