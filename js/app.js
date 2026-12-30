@@ -421,7 +421,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
         }
         else if (mk === 'L1Y') { const lib = await getPdfjs(), task = lib.getDocument({ data: bytes.slice(0), isEvalSupported: false }), d = await task.promise; pages = [{ kind: 'other', n: d.numPages }]; await task.destroy(); }
         else { const q = await ReadPDF.read(await getPdfjs(), bytes); pages = q.kind ? q.pages.filter(p => p.kind) : [{ kind: 'other', n: q.n }]; }
-        const ph = grp === 'ph' && mcc, keep = !mcc || fx || mk === 'L1Y'; A.files = A.files.filter(x => x.name !== f.name || !!(x.pages[0] || {}).ph !== ph); A.files.push({ name: f.name, bytes: keep ? bytes : null, ext: keep && mcc ? 'mcc' : undefined, pages });   // 維修後和水箱的原檔也留著，之後可以拿回來比
+        const ph = grp === 'ph' && mcc, keep = !mcc; A.files = A.files.filter(x => x.name !== f.name || !!(x.pages[0] || {}).ph !== ph); A.files.push({ name: f.name, bytes: keep ? bytes : null, pages });   // .mcc 讀完只留數值和曲線點，原檔不上傳
         if (!rep.date) { const p = pages.find(q => q.when || q.date); if (p) rep.date = (p.when || p.date).slice(0, 10); }
         const has = k => pages.some(p => p.kind === k); apply(has('ba') || has('mcc'), has('lf')); if (has('tank')) tankFill(); if (fx && (has('ba') || pages.some(p => p.kind === 'mcc' && !p.ph))) rep.sel.a7 = 1; if (fx && has('lf')) rep.sel.a11 = 1;
       } catch (e) { msg.push(`${f.name} 打不開，檔案可能壞了或有密碼`); }
