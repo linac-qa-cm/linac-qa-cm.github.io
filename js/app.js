@@ -351,7 +351,6 @@
     const f = $('#v-month'); paint(f, rep, vm, vm.bad);
     if ($('#x80')) $('#x80').hidden = !EL.some(e => vm.info.x[e]);
     $$('#x80 .note').forEach(x => x.classList.toggle('good', /，合格$/.test(x.textContent)));
-    if ($('#x80')) EL.forEach(e => ['d', 'r'].forEach(k => { $(`#${mk.toLowerCase()}-d80x-${e}-${k}`).disabled = !vm.info.x[e]; }));
     $$('.odr', f).forEach(x => { x.hidden = !$$('output', x).some(o => o.textContent); });
     hints(); sums(); marks(f, rep); paintSel(); paintCmp(); paintStat();
     const word = s => { const n = vm.need[s].length; return { none: '還沒填', part: n ? `還有 ${n} 格` : s === 'a6' ? '要加測' : '看說明', pass: '合格', fail: '超出', skip: '' }[vm.st[s]]; };
