@@ -45,6 +45,12 @@
   const pan = (inner, c = '') => `<div class="pan${c ? ' ' + c : ''}">${inner}</div>`;
   const sec = (key, t, sub, body, c = '', act = '') => `<section class="pan${c ? ' ' + c : ''}" data-s="${key}" id="s-${key}"><h2><b>${t}</b><small>${sub}</small>${act}${st(key)}</h2>${body}</section>`;
   const out0 = k => `<output data-o="b.${k}"></output> mm`;
+  // 疊法顏色：藍＝跟輸出劑量同一個疊法，綠＝光子第二個深度，琥珀＝電子 dmax，紫＝電子 d80，灰＝有假體
+  const kc = (c, h) => h.replace(/class="(pan|cols)/, `class="$1 k-${c}`);
+  const sk = t => `<span class="sk">${t}</span>`;
+  const skf = v => { const m = /^\s*(\d+(?:\.\d+)?)\s*\(([A-Z]+)\)\s*$/.exec(String(v)); return m ? `${[...m[2]].join('+')} ${m[1]} mm` : v; };
+  const KLG = [['b', '同輸出劑量的疊法'], ['g', '光子第二個深度'], ['a', '電子 dmax'], ['p', '電子 d80'], ['k', '有假體']];
+  const klg = (ks = 'bgap') => `<p class="klg">${KLG.filter(([k]) => ks.includes(k)).map(([k, t]) => `<span class="k-${k}">${t}</span>`).join('')}</p>`;
   const maxi = (k, sign) => `<p class="maxi">最大誤差<b><output data-o="${k}"></output> mm</b><span data-tip="${k}"></span></p>`;
   const yn = (f, a) => `<span class="yn">${a.map(([v, t]) => `<label><input type="radio" name="r-${f}" id="${mk.toLowerCase()}-${f}-${v}" data-f="${f}" value="${v}">${t}</label>`).join('')}</span>`;
   const line = (t, x) => `<div class="line"><span>${t}</span>${x}</div>`;
@@ -79,8 +85,9 @@
   function paint(rt, state, r, bad) {
     $$('[data-o]', rt).forEach(x => { x.textContent = r.o[x.dataset.o] ?? ''; const td = x.closest('td'); if (td) td.classList.toggle('bad', !!bad[x.dataset.o]); });
     $$('[data-tip]', rt).forEach(x => { x.textContent = r.tip[x.dataset.tip] || ''; });
+    $$('[data-sk]', rt).forEach(x => { const h = Calc.base(Store.d.base[x.dataset.doc || 'L2'], x.dataset.sk, state.date); x.textContent = h ? skf(h.v) : ''; });
     $$('[data-b]', rt).forEach(x => { const [n, d] = BASES[x.dataset.doc][x.dataset.b], h = Calc.base(Store.d.base[x.dataset.doc], x.dataset.b, state.date);
-      x.textContent = h ? (d ? fix(num(h.v), d) : h.v === '' ? '—' : h.v) : '—'; x.title = `${n}，按一下修改`; x.setAttribute('aria-label', `${n}，目前 ${x.textContent}，按一下修改`); });
+      x.textContent = h ? (d ? fix(num(h.v), d) : h.v === '' ? '—' : /^add_/.test(x.dataset.b) ? skf(h.v) : h.v) : '—'; x.title = `${n}，按一下修改`; x.setAttribute('aria-label', `${n}，目前 ${x.textContent}，按一下修改`); });
     $$('[data-n]', rt).forEach(x => { const bd = x.value.trim() !== '' && !ok(num(x.value)); x.classList.toggle('err', bd); const td = x.closest('td'); if (td) td.classList.toggle('bad', !!bad[x.dataset.f]); });
     const me = r.info ? r.info.meter : r.meter, ck = r.info ? r.info.chamber : r.chamber;
     $$('[data-k]', rt).forEach(x => {
@@ -125,15 +132,15 @@
 
   function l2Html() {
     const { E, PH, EL } = L2, F = 'l2';
-    const dose = (es, c) => bases('Depth <i>mm</i>', 'dep_', es) + bases('Add <i>mm</i>', 'add_', es) + reads(F, 'r', es) + outs('Average', 'avg.', es, 'sub') + bases(c, 'c_', es) + outs('Dose <i>cGy</i>', 'dose.', es) + outs('cGy / MU', 'mu.', es) + outs('Error <i>%</i>', 'err.', es, 'res') + outs('跟基準差 <i>%</i>', 'odd.', es, 'odr');
+    const dose = (es, c) => bases('Depth <i>mm</i>', 'dep_', es) + bases('Add', 'add_', es) + reads(F, 'r', es) + outs('Average', 'avg.', es, 'sub') + bases(c, 'c_', es) + outs('Dose <i>cGy</i>', 'dose.', es) + outs('cGy / MU', 'mu.', es) + outs('Error <i>%</i>', 'err.', es, 'res') + outs('跟基準差 <i>%</i>', 'odd.', es, 'odr');
     const g2 = src => '<tbody>' + FS2.map(f => tr(`${f}×${f}`, [inp(F, `${src}.${f}.0`, `${f}×${f} X1`), inp(F, `${src}.${f}.1`, `${f}×${f} X2`), out(`${src}.${f}.X`)])).join('') + '</tbody>';
     const vn = VK.map(k => `G${k.slice(0, -2)} ${k.slice(-2)}`);
     return [
-      `<section class="pan" data-s="kit" id="s-a1">${kit(F)}</section><div class="cols c2">` +
-      '<div data-down="seg">' + card(hd(PH, 'X-ray'), 96, '', 2, 'A2-1 輸出劑量', 'SAD 100，FS 10×10，100 MU，±2%', dose(PH, 'Cλ'), 'a1|6X,10X') +
-        card(hd(PH, 'X-ray'), 96, 'a5', 2, 'A2-5 軸劑量', 'SAD 100，FS 10×10，±2%', outs('5 cm (C) 平均', 'avg.', PH) + `<tr><th scope="row">Depth <i>mm</i></th><td colspan="2" class="say">150</td></tr><tr><th scope="row">Add</th><td colspan="2" class="say"><b>${L2.ADD15[0]}</b> <i>${L2.ADD15[1]}</i></td></tr>` + reads(F, 'p15', PH, '15 cm') + outs('Average', 'p15a.', PH, 'sub') + bases('L2 reference', 'pdd_', PH) + outs('ratio', 'pr.', PH) + outs('Error <i>%</i>', 'pe.', PH, 'res'), 'a5') + '</div>' +
-      '<div data-down="col">' + card(hd(EL, 'Electron'), 96, '', 3, 'A2-4 輸出劑量', 'SSD 100，FS 10×10，100 MU，±2%', dose(EL, 'CE'), 'a1|6E,9E,12E') +
-        card(hd(EL, 'Electron'), 96, 'a6', 3, 'A2-6 d80', 'SSD 100，FS 10×10，±2% 或 ±2 mm', bases('Depth <i>mm</i>', 'd80_', EL) + tr('Add <i>mm</i>', EL.map(e => `<td class="mix"><output data-o="a80.${e}"></output>${bt('plate_' + e, 'L2')}</td>`)) + reads(F, 'd80', EL, 'd80') + outs('Average', 'da1.', EL, 'sub') + bases('L2 reference', 'r80_', EL) + outs('ratio', 'dr1.', EL) + outs('Error <i>%</i>', 'de1.', EL, 'res'), 'a6', extra(F, EL, 'L2')) + '</div></div>',
+      `<section class="pan" data-s="kit" id="s-a1">${kit(F)}${klg()}</section><div class="cols c2">` +
+      '<div data-down="seg">' + kc('b', card(hd(PH, 'X-ray'), 96, '', 2, 'A2-1 輸出劑量', 'SAD 100，FS 10×10，100 MU，±2%', dose(PH, 'Cλ'), 'a1|6X,10X')) +
+        kc('g', card(hd(PH, 'X-ray'), 96, 'a5', 2, 'A2-5 軸劑量', 'SAD 100，FS 10×10，±2%', outs('5 cm 平均<span class="sk" data-sk="add_6X"></span>', 'avg.', PH, 'k-b') + `<tr><th scope="row">Depth <i>mm</i></th><td colspan="2" class="say">150</td></tr><tr><th scope="row">Add</th><td colspan="2" class="say"><b>${L2.ADD15[0]}</b>${sk(`${Math.round(L2.ADD15[1].split('+').reduce((a, b) => a + parseFloat(b), 0) * 10)} mm`)}</td></tr>` + reads(F, 'p15', PH, '15 cm') + outs('Average', 'p15a.', PH, 'sub') + bases('L2 reference', 'pdd_', PH) + outs('ratio', 'pr.', PH) + outs('Error <i>%</i>', 'pe.', PH, 'res'), 'a5')) + '</div>' +
+      '<div data-down="col">' + kc('a', card(hd(EL, 'Electron'), 96, '', 3, 'A2-4 輸出劑量', 'SSD 100，FS 10×10，100 MU，±2%', dose(EL, 'CE'), 'a1|6E,9E,12E')) +
+        kc('p', card(hd(EL, 'Electron'), 96, 'a6', 3, 'A2-6 d80', 'SSD 100，FS 10×10，±2% 或 ±2 mm', bases('Depth <i>mm</i>', 'd80_', EL) + tr('Add <i>mm</i>', EL.map(e => `<td class="mix"><output data-o="a80.${e}"></output>${bt('plate_' + e, 'L2')}</td>`)) + reads(F, 'd80', EL, 'd80') + outs('Average', 'da1.', EL, 'sub') + bases('L2 reference', 'r80_', EL) + outs('ratio', 'dr1.', EL) + outs('Error <i>%</i>', 'de1.', EL, 'res'), 'a6', extra(F, EL, 'L2'))) + '</div></div>',
 
       sec('a7', 'A2-7 ~ A2-10 平坦性、對稱性', 'SSD 100 cm，FS 20×20。電子 ±3%，光子平坦性 ±2%、對稱性 ±3%', '', 'bare', pick('讀 BeamAdjust PDF')) + flats(F, 'L2', E, { '6X': '6X<small>10 cm</small>', '10X': '10X<small>10 cm</small>', '6E': `6E<small>${out0('dep_6E')}</small>`, '9E': `9E<small>${out0('dep_9E')}</small>`, '12E': `12E<small>${out0('dep_12E')}</small>` }),
 
@@ -156,12 +163,12 @@
     const top = es => reads(F, 'r', es) + outs('Average', 'avg.', es, 'sub') + outs('CF', 'cf.', es), tail = (es, t) => bases('Solid / Water', 'sw_', es, D) + outs(t + ' <i>cGy</i>', 'dose.', es) + outs('Error', 'err.', es, 'res') + outs('跟基準差 <i>%</i>', 'odd.', es, 'odr');
     const co = [['dd', '%dd(10)x', PH], ['i50', 'I<sub>50</sub> <i>cm</i>', EL], ['kecal', 'k<sub>ecal</sub>', EL], ['pgr', 'P<sub>Q,gr</sub>', EL], ['pion', 'P<sub>ion</sub>', E], ['ppol', 'P<sub>pol</sub>', E]];
     return [
-      `<section class="pan" data-s="kit" id="s-a1">${kit(F)}<ol class="how"><li>使用 solid water phantom，底下疊 10 cm</li><li>偏壓 300 V、100 MU、FS 10×10</li><li>Photon：D<sub>5cm</sub>（100 MU）= Reading × CF × meter corr. factor × C<sub>tp</sub> ÷ Solid to Water Factor ÷ TPR<br>Electron：D<sub>dmax</sub>（100 MU）= Reading × CF × meter corr. factor × C<sub>tp</sub> ÷ Solid to Water Factor ÷ PDD(d<sub>ref</sub>)</li></ol></section><div class="cols c2">` +
-      '<div data-down="seg">' + card(hd(PH, 'Photon'), 100, '', 3, 'A2-1 輸出劑量', 'SAD 100，FS 10×10，±2%', dep(PH.map(() => say('100')), PH.map(() => say('10'))) + top(PH) + bases('TPR(I5/I10)', 'tpr_', PH, D) + tail(PH, 'D5cm'), 'a1|6X,10X,6FFF') +
-        card(hd(PH, 'Photon'), 100, 'a5', 3, 'A2-5 TPR15/5', 'SAD 100，FS 10×10，±2%', dep(PH.map(() => say('50')), PH.map(() => say('5'))) + reads(F, 'i5', PH, '5 cm') + outs('Average', 'i5a.', PH, 'sub') + outs('10 cm 平均', 'avg.', PH) + bases('TPR(I15/I10)', 'ir_', PH, D) + bases('L1 reference', 'tref_', PH, D) + outs('Measure', 'tm.', PH) + outs('Error', 'te.', PH, 'res'), 'a5') + '</div>' +
-      '<div data-down="col">' + card(hd(EL, 'Electron'), 100, '', 2, 'A2-4 輸出劑量', 'SSD 100，FS 15×15，±2%', dep(['13', '20'].map(say), ['1.3', '2'].map(say)) + top(EL) + tail(EL, 'Dmax'), 'a1|6E,9E') +
-        card(hd(EL, 'Electron'), 100, 'a6', 2, 'A2-6 d80', 'SSD 100，FS 15×15，±2% 或 ±2 mm', dep(EL.map(e => bas('d80_' + e, D)), EL.map(e => out('stk80.' + e))) + reads(F, 'd80', EL, 'd80') + outs('Average', 'da1.', EL, 'sub') + bases('reference', 'r80_', EL, D) + outs('ratio', 'dr1.', EL) + outs('Error <i>%</i>', 'de1.', EL, 'res'), 'a6', extra(F, EL, D),
-        `<details><summary>CF 用到的係數（TG-51）</summary>${tbl(hd(E), '<tbody>' + co.map(([k, t, es]) => tr(t, E.map(e => (es.includes(e) ? bas(`${k}_${e}`, D) : say('NA'))))).join('') + '</tbody>', 76)}</details>`) + '</div></div>',
+      `<section class="pan" data-s="kit" id="s-a1">${kit(F)}${klg(fx ? 'bgapk' : 'bgap')}<ol class="how"><li>使用 solid water phantom，底下疊 10 cm</li><li>偏壓 300 V、100 MU、FS 10×10</li><li>Photon：D<sub>5cm</sub>（100 MU）= Reading × CF × meter corr. factor × C<sub>tp</sub> ÷ Solid to Water Factor ÷ TPR<br>Electron：D<sub>dmax</sub>（100 MU）= Reading × CF × meter corr. factor × C<sub>tp</sub> ÷ Solid to Water Factor ÷ PDD(d<sub>ref</sub>)</li></ol></section><div class="cols c2">` +
+      '<div data-down="seg">' + kc('b', card(hd(PH, 'Photon'), 100, '', 3, 'A2-1 輸出劑量', 'SAD 100，FS 10×10，±2%', dep(PH.map(() => say('100')), PH.map(() => say('10'))) + top(PH) + bases('TPR(I5/I10)', 'tpr_', PH, D) + tail(PH, 'D5cm'), 'a1|6X,10X,6FFF')) +
+        kc('g', card(hd(PH, 'Photon'), 100, 'a5', 3, 'A2-5 TPR15/5', 'SAD 100，FS 10×10，±2%', dep(PH.map(() => say('50')), PH.map(() => say('5'))) + reads(F, 'i5', PH, '5 cm') + outs('Average', 'i5a.', PH, 'sub') + outs('10 cm 平均', 'avg.', PH, 'k-b') + bases('TPR(I15/I10)', 'ir_', PH, D) + bases('L1 reference', 'tref_', PH, D) + outs('Measure', 'tm.', PH) + outs('Error', 'te.', PH, 'res'), 'a5')) + '</div>' +
+      '<div data-down="col">' + kc('a', card(hd(EL, 'Electron'), 100, '', 2, 'A2-4 輸出劑量', 'SSD 100，FS 15×15，±2%', dep(['13', '20'].map(say), ['1.3', '2'].map(say)) + top(EL) + tail(EL, 'Dmax'), 'a1|6E,9E')) +
+        kc('p', card(hd(EL, 'Electron'), 100, 'a6', 2, 'A2-6 d80', 'SSD 100，FS 15×15，±2% 或 ±2 mm', dep(EL.map(e => bas('d80_' + e, D)), EL.map(e => out('stk80.' + e))) + reads(F, 'd80', EL, 'd80') + outs('Average', 'da1.', EL, 'sub') + bases('reference', 'r80_', EL, D) + outs('ratio', 'dr1.', EL) + outs('Error <i>%</i>', 'de1.', EL, 'res'), 'a6', extra(F, EL, D),
+        `<details><summary>CF 用到的係數（TG-51）</summary>${tbl(hd(E), '<tbody>' + co.map(([k, t, es]) => tr(t, E.map(e => (es.includes(e) ? bas(`${k}_${e}`, D) : say('NA'))))).join('') + '</tbody>', 76)}</details>`)) + '</div></div>',
 
       sec('a7', 'A2-7 ~ A2-10 平坦性、對稱性', 'SSD 100 cm，FS 20×20。電子 ±3%，光子平坦性 ±2%、對稱性 ±3%', `<p class="how">基準值 No phantom ${bt('flatdate', D)}（表單上紫色）</p>`, 'bare', fx ? pick('讀無假體 .mcc', 'np') : pick('讀 .mcc 或 BeamAdjust PDF')) + flats(F, D, FE, { '6X': '6X<small>10 cm</small>', '10X': '10X<small>10 cm</small>', '6FFF': '6FFF<small>3 cm</small>', '8FFF': '6FFF<small>8 cm</small>', '6E': '6E<small>1.3 cm</small>', '9E': '9E<small>2.0 cm</small>' }) + (fx ? phTbl() : ''),
 
@@ -180,20 +187,20 @@
     const { PH, EL, FS, CONE, MU, ISO, AX } = L1Y, F = 'l1y', D = 'L1Y', b = k => bas(k, D), dash = say('');
     const fac = (es, ks, z, src, pre) => `<div class="cols c${es.length}">${es.map(e => pan(tbl(hd(['讀數 <i>nC</i>', 'Ratio', 'Reference', 'Error <i>%</i>'], e), '<tbody>' + tr(z.t, [inp(F, `${z.f}.${e}`, `${e} ${z.t} 讀數`), say('1'), dash, dash], 'sub') + ks.map(k => tr(`${k}*${k}`, [inp(F, `${src}.${e}.${k}`, `${e} ${k}*${k} 讀數`), out(`${src}r.${e}.${k}`), b(`${pre}_${e}_${k}`), out(`${src}e.${e}.${k}`)])).join('') + '</tbody>', 60))).join('')}</div>`;
     return [
-      sec('y0', '儀器與溫壓', '同一天有 L1 月報就自動帶進來', kit(F)) + '<div class="cols c2">' +
+      sec('y0', '儀器與溫壓', '同一天有 L1 月報就自動帶進來', kit(F) + klg('ga')) + '<div class="cols c2">' +
       sec('y1', 'A3-19 ~ A3-21 輻射旋轉中心', '直徑 mm', tbl(hd(['直徑', '容許值']), '<tbody>' + ISO.map(([k, t, lim]) => tr(t.replace('輻射旋轉中心', ''), [txt(F, 'iso.' + k, t, `<${lim}.0`), say(`${lim} 以下`)])).join('') + '</tbody>', 130)) +
       sec('y2', 'A3-22 / A3-30 安全', '功能正常', line('區域監測器', yn('area', [['Y', '正常'], ['N', '不正常']])) + line('安全連鎖（門、緊急停止、臨時中斷）', yn('lock', [['Y', '正常'], ['N', '不正常']]))) + '</div>' +
       sec('y3', 'A3-23 治療床位移', 'cm，差 2 mm 以下。填起點和移動後的讀值，VRT 負號是床往下', '', 'bare', '<span class="mx">最大誤差 <b><output data-o="cmax"></output> mm</b></span>') +
       `<div class="cols c3">${Object.keys(AX).map(a => pan(tbl(hd(['讀值', '差'], a), '<tbody>' + tr('起點', [inp(F, `ct.${a}.o`, `${a} 起點`), dash], 'sub') + AX[a].map((v, i) => tr(`移 ${v > 0 ? '+' : ''}${v}`, [inp(F, `ct.${a}.v.${i}`, `${a} 移動 ${v} cm 後的讀值`), out(`cd.${a}.${i}`)])).join('') + '</tbody>', 70))).join('')}</div>`,
 
-      sec('y4', 'A3-24 光子照野因子', 'SAD 100 cm，深度 5 cm，100 MU，2% 以下', '', 'bare') + fac(PH, FS, { t: '10*10', f: 's0' }, 's', 'sf') +
-      sec('y5', 'A3-25 電子錐因子', 'SSD 100 cm，dmax（6E 疊 13 mm、9E 疊 20 mm），100 MU，2% 以下', '', 'bare') + fac(EL, CONE, { t: '15*15', f: 'k0' }, 'k', 'kf'),
+      sec('y4', 'A3-24 光子照野因子', 'SAD 100 cm，深度 5 cm，100 MU，2% 以下', '', 'bare') + kc('g', fac(PH, FS, { t: '10*10', f: 's0' }, 's', 'sf')) +
+      sec('y5', 'A3-25 電子錐因子', 'SSD 100 cm，dmax（6E 疊 13 mm、9E 疊 20 mm），100 MU，2% 以下', '', 'bare') + kc('a', fac(EL, CONE, { t: '15*15', f: 'k0' }, 'k', 'kf')),
 
       `<section class="pan" id="s-tank"><h2><b>水箱檔</b><small>電子：PDI 先 shift −1.2 mm，再轉 PDD</small>${pick('讀水箱 .mcc')}</h2><div id="tank"></div></section>` + sec('y6', 'A3-26 光子、電子深度劑量比', 'SSD 100，FS 10*10，2% 以下', '', 'bare') + `<div class="cols c2">${pan(tbl(hd(PH, 'Photon'), '<tbody>' + tr('Quality I', PH.map(e => inp(F, 'q.' + e, `${e} Quality I`))) + bases('Reference', 'q_', PH, D) + outs('Error <i>%</i>', 'qe.', PH, 'res') + '</tbody>', 100, 'col') + '<p class="tip" data-tip="q"></p><p class="how">看 D100 的值。光子 shift 1.4 mm；chamber 不 shift，軟體 EPOM 選 Manual（不移）。</p>')}${pan(tbl(hd(EL, 'Electron'), '<tbody>' + tr('R80 <i>mm</i>', EL.map(e => inp(F, 'r80.' + e, `${e} R80`))) + tr('R80 處 % 數', EL.map(e => inp(F, 'rp.' + e, `${e} R80 處 % 數`))) + bases('Reference', 'rp_', EL, D) + outs('Error <i>%</i>', 're.', EL, 'res') + '</tbody>', 100, 'col') + '<p class="how">看 R80 處的劑量百分比，15 Cone。chamber 不 shift，分析軟體 shift −1.2 mm 後，再由軟體把 PDI 轉成 PDD。</p>')}</div><p class="how">A3-27（tray）、A3-28（wedge）不使用，PDF 照原稿印「不執行測量」。</p><section class="pan"><h2><b>重做深度劑量基準</b><small>按「完成存檔」才會換，從下一次年度開始用</small></h2><div id="ynb"></div></section><section class="pan"><div class="line"><span>月報的輸出劑量、平坦對稱、d80 也要重做基準</span><button class="btn sm" id="mkfix" type="button">開「年度校驗後檢測」</button></div></section>`,
 
-      sec('y7', 'A3-29 監測游離腔線性', '深度 5 cm，FS 10×10，以 100 MU 為基準，2% 以下', '', 'bare') + `<div class="cols c3">${PH.map(e => pan(tbl(hd(['讀數 <i>nC</i>', 'Ratio', 'Error <i>%</i>'], e), '<tbody>' + MU.map((m, i) => tr(`${m} MU`, [inp(F, `lin.${e}.${i}`, `${e} ${m} MU 讀數`), out(`mr3.${e}.${i}`), out(`me2.${e}.${i}`)])).join('') + '</tbody>', 70))).join('')}</div>` +
+      sec('y7', 'A3-29 監測游離腔線性', '深度 5 cm，FS 10×10，以 100 MU 為基準，2% 以下', '', 'bare') + `<div class="cols k-g c3">${PH.map(e => pan(tbl(hd(['讀數 <i>nC</i>', 'Ratio', 'Error <i>%</i>'], e), '<tbody>' + MU.map((m, i) => tr(`${m} MU`, [inp(F, `lin.${e}.${i}`, `${e} ${m} MU 讀數`), out(`mr3.${e}.${i}`), out(`me2.${e}.${i}`)])).join('') + '</tbody>', 70))).join('')}</div>` +
       sec('y8', 'A3-31 葉片穿透率', 'SAD 100 cm，深度 5 cm，底下疊 5 cm，FS 10×10，500 MU，參考值 +0.5% 以下', '<p class="how">把 couch 值刪掉，直接 preview、prepare 就可以打，記得改能量。open 的檔案沒有設定 MLC，要把 MLC retract。檔案位置：I槽/TDS/QA_7117/X06_HDmlc.dcm</p>', 'bare') +
-      `<div class="cols c3">${PH.map(e => pan(tbl(hd(['讀數 <i>nC</i>', '穿透率', 'Reference', 'Error'], e), '<tbody>' + tr('Open', [inp(F, `tr.${e}.o`, `${e} Open 讀數`), dash, dash, dash], 'sub') + ['a', 'b'].map(k => tr(k.toUpperCase(), [inp(F, `tr.${e}.${k}`, `${e} ${k.toUpperCase()} 讀數`), out(`tr${k}.${e}`), b(`t${k}_${e}`), out(`e${k}.${e}`)])).join('') + '</tbody>', 52))).join('')}</div>` +
+      `<div class="cols k-g c3">${PH.map(e => pan(tbl(hd(['讀數 <i>nC</i>', '穿透率', 'Reference', 'Error'], e), '<tbody>' + tr('Open', [inp(F, `tr.${e}.o`, `${e} Open 讀數`), dash, dash, dash], 'sub') + ['a', 'b'].map(k => tr(k.toUpperCase(), [inp(F, `tr.${e}.${k}`, `${e} ${k.toUpperCase()} 讀數`), out(`tr${k}.${e}`), b(`t${k}_${e}`), out(`e${k}.${e}`)])).join('') + '</tbody>', 52))).join('')}</div>` +
       sec('y9', 'A3-32 葉片位置再現性', '方格紙，1 mm 以下', line('Repeatability mm', one(F, 'rep', '葉片位置再現性', '< 1', 0))),
       note()
     ];
@@ -496,7 +503,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
       <section class="pan"><h2><b>這次要測的項目</b><small>只勾要測的，其他頁面會收起來</small></h2><div class="sels">${M.SEC.map(([k, a, t]) => `<label><input type="checkbox" data-sel="${k}"><span><b>${t}</b><small>${a}</small></span></label>`).join('')}</div><p class="tip" id="selmsg"></p></section>`;
   }
   const phTbl = () => { const F = L1M.FE, n = e => ({ '6FFF': '6FFF<small>3 cm</small>', '8FFF': '6FFF<small>8 cm</small>' }[e] || e), t = { fx: '平坦性 X', fy: '平坦性 Y', sx: '對稱性 X', sy: '對稱性 Y' };
-    return `<section class="pan" data-s="a7"><h2><b>有假體</b><small>只留存，不比較、不當基準</small>${pick('讀有假體 .mcc', 'ph')}</h2>${tbl(hd(['平坦 X', '平坦 Y', '對稱 X', '對稱 Y'], 'Energy'), '<tbody>' + F.map(e => tr(n(e), Object.keys(t).map(k => (e === '8FFF' && k[0] === 's' ? say('') : inp('l1', `fsp.${e}.${k}`, `有假體 ${e} ${t[k]}`))))).join('') + '</tbody>', 64)}</section>`; };
+    return `<section class="pan k-k" data-s="a7"><h2><b>有假體</b><small>只留存，不比較、不當基準</small>${pick('讀有假體 .mcc', 'ph')}</h2>${tbl(hd(['平坦 X', '平坦 Y', '對稱 X', '對稱 Y'], 'Energy'), '<tbody>' + F.map(e => tr(n(e), Object.keys(t).map(k => (e === '8FFF' && k[0] === 's' ? say('') : inp('l1', `fsp.${e}.${k}`, `有假體 ${e} ${t[k]}`))))).join('') + '</tbody>', 64)}</section>`; };
   const cmpHtml = () => '<div id="cmp"></div>';
   function paintSel() {
     if (!fx) return; const use = s => (s === 'kit' ? !!rep.sel.a1 : M.uses(rep, s));
