@@ -12,11 +12,10 @@ jobs:
     steps:
       - name: 碰一下資料庫
         run: |
-          code=$(curl -s -o /dev/null -w '%{http_code}' \
+          curl -sf -X POST \
             -H "apikey: sb_publishable_p51-1Cy1zkPaFDQJBNBwIg_1IGPjUmV" \
-            "https://avxvecsvjzuiicupxrgm.supabase.co/rest/v1/conf?select=id&limit=1")
-          echo "回應 $code"
-          [ "$code" -lt 500 ]
+            -H "Content-Type: application/json" -d '{}' \
+            "https://avxvecsvjzuiicupxrgm.supabase.co/rest/v1/rpc/keepalive"
       - name: 讓 GitHub 不要停掉這個排程
         env:
           GH_TOKEN: ${{ github.token }}
