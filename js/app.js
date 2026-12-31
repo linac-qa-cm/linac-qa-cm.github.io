@@ -343,7 +343,7 @@
     const old = mine().filter(x => x.id !== rep.id && x.date <= (rep.date || '9999')).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.at || 0) - (b.at || 0)));
     const all = [...old.map(x => merge(M.blank(x.id, ''), JSON.parse(JSON.stringify(x)))), rep], use = more ? all : all.slice(-cut), cols = use.map(r => [r, r === rep ? vm : M.run(r, ctxOf(r))]), lastC = cols.length > 1 ? cols[cols.length - 2] : null, me = cols[cols.length - 1];
     const show = (v, d, s) => (typeof v === 'number' ? (ok(v) ? (s && v > 0 ? '+' : '') + fix(v, d) : '') : esc(v ?? ''));
-    const MK = new Map(cols.map(([r, v]) => [r, tmarks(r, v)])), cellT = r => { const m = MK.get(r); return tags(m).map(([c, t]) => `<b class="tn ${c}">${t.replace('調機，基準沒換', '調機')}</b>`).join('') + (m.t || m.old || m.base.length ? `<small>${m.t ? '' : '檢查 '}${esc(whoOf(m).join('、'))}</small>` : ''); };
+    const MK = new Map(cols.map(([r, v]) => [r, tmarks(r, v)])), cellT = r => { const m = MK.get(r); return tags(m).map(([c, t]) => `<b class="tn ${c}">${t.replace('調機，基準沒換', '調機').replace('調機並換', '調機並<br>換')}</b>`).join('') + (m.t || m.old || m.base.length ? `<small>${m.t ? '' : '檢查 '}${esc(whoOf(m).join('、'))}</small>` : ''); };
     const tb = ([t, rows]) => `<section class="pan"><h3>${t}</h3><div class="scroll"><table class="ht"><colgroup><col style="width:104px">${Y ? '<col>' : ''}${cols.map(() => '<col>').join('')}<col></colgroup><thead><tr><th></th>${Y ? '<th>基準值</th>' : ''}${cols.map(([r]) => (r === rep ? `<th class="now">這次<small>${esc(ymd(r.date).slice(2))}</small></th>` : `<th><button type="button" class="lk" data-open="${esc(r.id)}" title="開這份報告">${esc(ymd(r.date).slice(5))}<small>${esc(r.date.slice(0, 4))}</small></button></th>`)).join('')}<th>跟上次差</th></tr></thead><tbody>${rows.map(([n, f, d, w, s, b]) => {
       if (n === '調機') return `<tr class="tnr0"><th scope="row">${n}</th>${Y ? '<td></td>' : ''}${cols.map(([r]) => `<td${r === rep ? ' class="now"' : ''}>${cellT(r)}</td>`).join('')}<td></td></tr>`;
       const a = cols.map(([r, v]) => f(r, v)), z = a[a.length - 1], y = a[a.length - 2], df = d !== undefined && ok(z) && ok(y) ? Number(fix(z, d)) - Number(fix(y, d)) : NaN;
@@ -413,7 +413,7 @@
     const n = [...new Set([...ppl('insps'), VEND, ...(t.by || [])])], h = n.map(p => `<label><input type="checkbox" data-tw="${esc(p)}">${esc(p)}</label>`).join(''), w = $('#tnby'); if (w.dataset.html !== h) { w.innerHTML = h; w.dataset.html = h; }
     $$('[data-tw]', w).forEach(x => { x.checked = (t.by || []).includes(x.dataset.tw); });
     const s = Tune.text(rep, vm.o), own = !fx && !bare(rep.note), y = $('#tnsay'), same = Tune.items(rep, vm.o).filter(x => ok(num(x.a)) && num(x.a) === num(x.b)).map(x => x.e);
-    const g = (same.length ? `${esc(same.join('、'))} 調前和調後一樣：調完重量，把讀數改成新的，調後會自動更新。` : '') + (!s || fx ? '' : own ? (rep.note.includes(s) ? '' : `總評是自己打的，沒有自動加「${esc(s)}」。<button class="btn sm" type="button" id="tnadd">加到總評最前面</button>`) : `總評會寫：${esc(s)}，…`);
+    const g = (same.length ? `${esc(same.join('、'))} 調前和調後一樣：調完重量，把讀數改成新的，調後會自動更新。` : '') + (!s || fx || same.length ? '' : own ? (rep.note.includes(s) ? '' : `總評是自己打的，沒有自動加「${esc(s)}」。<button class="btn sm" type="button" id="tnadd">加到總評最前面</button>`) : `總評會寫：${esc(s)}，…`);
     if (y.dataset.html !== g) { y.innerHTML = g; y.dataset.html = g; }
   }
 
