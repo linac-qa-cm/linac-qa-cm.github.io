@@ -71,7 +71,7 @@
   }
   // 基準值：同一項目可以有很多版，取檢查日當天或之前最近的一版
   function base(doc, key, date) {
-    const a = ((doc || {})[key] || []).slice().sort((x, y) => (x.from < y.from ? -1 : 1));
+    const a = ((doc || {})[key] || []).slice().sort((x, y) => (x.from < y.from ? -1 : x.from > y.from ? 1 : 0));      // 同一天的，後寫的算數
     if (!a.length) return null;
     const hit = a.filter(x => !date || x.from <= date);
     return hit.length ? hit[hit.length - 1] : a[0].src ? null : a[0];   // 之後才由檢測設的基準，不回頭用在更早的報告

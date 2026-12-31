@@ -102,7 +102,7 @@
   }
 
   /* ================= 月報：照現行表單的座標畫，字、線、底色都不變，只填數字 ================= */
-  const LEFT = new Set(['hosp', 'hosp2', 'dept', 'insp', 'rev', 'meter', 'pelec', 'chamber', 'ngas', 'T', 'P', 'ctp', 'date', 'flatdate', 'note', 'ga', 'chsn', 'rt', 'rt2', 'formNo', 'formRev', 'chk.pass', 'chk.fail', 'stop.Y', 'stop.N', 'lock.Y', 'lock.N']);
+  const LEFT = new Set(['hosp', 'hosp2', 'dept', 'insp', 'rev', 'meter', 'pelec', 'chamber', 'ngas', 'T', 'P', 'ctp', 'date', 'flatdate', 'flatmore', 'note', 'ga', 'chsn', 'rt', 'rt2', 'formNo', 'formRev', 'chk.pass', 'chk.fail', 'stop.Y', 'stop.N', 'lock.Y', 'lock.N']);
   class Form {
     constructor(P, doc, f, mw) { Object.assign(this, { P, doc, f, mw }); this.names = new Map(); }
     page(F) {
@@ -221,6 +221,7 @@
       L2Y.PH.forEach(e => ['a', 'b'].forEach(k => { v[`b.t${k}_${e}`] = o[`p.t${k}_${e}`]; }));
     } else if (L1) {
       v.hosp = [hosp, org.dept].filter(Boolean).join('   '); v.date = d.length === 3 ? `${d[0]} 年 ${d[1]}月 ${d[2]}日` : ''; v.chsn = sn; v.flatdate = o['b.flatdate'];
+      const [d0, ...more] = String(v.flatdate).split(/、(?=\d{4}\.)/); if (more.length) { v.flatdate = d0; v.flatmore = more.map(t => t.replace(/^([\d.]+)（(.+)）$/, '；$2 為 $1')).join(''); }      // 只換了幾個能量：另一個日期印在「的基準值」後面的空位
       L1M.E.forEach(e => [0, 1, 2].forEach(i => { v[`r${i}.${e}`] = read(rep.r[e][i]); }));
       L1M.PH.forEach(e => [0, 1, 2].forEach(i => { v[`i5.${e}.${i}`] = read(rep.i5[e][i]); }));
       L1M.EL.forEach(e => [0, 1, 2].forEach(i => { v[`d80.${e}.${i}`] = read(rep.d80[e][i]); }));
@@ -250,6 +251,7 @@
     for (const F of pages) {
       p.page(F);
       Object.keys(F.s).forEach(k => { if (k !== 'note' && k !== 'ga') p.slot(k, v[k.split('#')[0]]); });
+      if (v.flatmore && F.s.flatdate) { p.F = { ...F, s: { flatmore: [...F.s.flatdate.slice(0, 7), [286.6, 286.6]] } }; p.slot('flatmore', v.flatmore); p.F = F; }
       if (F.s.ga) angle(p, F.s.ga, String(rep.ga));
       if (L1 && F === pages[0] && FM.ctp) { const [a, b, c, d] = FM.ctpAt, im = await doc.embedPng('data:image/png;base64,' + FM.ctp); p.pg.drawImage(im, { x: a, y: F.h - d, width: c - a, height: d - b }); }
       if (F.s.note) (rep.m === 'L2Y' ? note2 : note)(p, pen, F, v.note, rep.m);
