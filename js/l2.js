@@ -70,16 +70,16 @@
     put('a14', FS.flatMap(f => [0, 1, 2, 3].map(i => `fsz.${f}.${i}`)));
     put('a16', ['mlc', 'jaw'].flatMap(a => FS2.flatMap(f => [0, 1].map(i => `${a}.${f}.${i}`))));
     put('a17', []);
-    n.a17 = VK.filter(k => !ok(speed(rep.v[k]))).flatMap(k => [0, 1, 2, 3].filter(i => !ok(num(rep.v[k].t[i]))).map(i => `v.${k}.t.${i}`)); n.a17.all = 16;
+    n.a17 = VK.filter(k => !ok(speed(rep.v[k]))).flatMap(k => [0, 1, 2, 3].filter((i, _, l, t = rep.v[k].t.map(num)) => !ok(t[i]) || (i % 2 && t[i] === t[i - 1])).map(i => `v.${k}.t.${i}`)); n.a17.all = 16;
     put('a18', FS2.flatMap(f => [0, 1].map(i => `leaf.${f}.${i}`)));
     return n;
   }
 
-  // 葉片速度：25 cm ÷（結束 − 初始），正向與逆向平均；舊報告只留了速度的，就用那個速度
+  // 葉片速度：25 cm ÷ |結束 − 初始|，初始和結束填反也一樣，正向與逆向平均；兩個秒數相同算不出來，算還沒填；舊報告只留了速度的，就用那個速度
   function speed(x) {
     const d = num(x.v), t = x.t.map(num); if (!t.every(ok)) return ok(d) && x.t.every(s => String(s).trim() === '') ? d : NaN;
-    const a = 25 / (t[1] - t[0]), b = 25 / (t[3] - t[2]);
-    return ok(a) && ok(b) && a > 0 && b > 0 ? (a + b) / 2 : NaN;
+    const a = Math.abs(t[1] - t[0]), b = Math.abs(t[3] - t[2]);
+    return a > 0 && b > 0 ? (25 / a + 25 / b) / 2 : NaN;
   }
 
   // 光子 PDD 參考值：以前填兩位就印兩位；月報重做的多一位，跟上面的 ratio 對得起來
