@@ -278,6 +278,15 @@ th[scope=row]{white-space:nowrap}
 tr.pt{background:light-dark(#eef5fd,#15243a)}tr.el{background:light-dark(#fdf2e3,#2e2416)}tr.pt>th[scope=row]{color:light-dark(#185FA5,#85B7EB)}tr.el>th[scope=row]{color:light-dark(#854F0B,#EF9F27)}
 .fs3 td,.fs3 th{height:32px;text-align:center}.fs3 tbody th{text-align:left}.fs3 .gl{border-left:1px solid var(--line)}.cmp td.near{color:var(--warn);font-weight:700}.cmp td.bad{font-weight:700}.nbl{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:8px;font-size:14px}.nbl label{display:flex;align-items:center;gap:4px;padding:2px 8px;border-radius:4px;cursor:pointer}.nbl label.pt{background:light-dark(#eef5fd,#15243a)}.nbl label.el{background:light-dark(#fdf2e3,#2e2416)}.nbl small{color:var(--mute);font-size:12px}
 #x80 tr>th[scope=row]{box-shadow:inset 3px 0 0 #1D9E75!important;padding-left:9px}#x80 tr:not(.seg){background:light-dark(#eef8f3,#132a22)}#x80 .seg th{background:light-dark(#d9f0e6,#18362b)}
+/* 使用說明 */
+.row.mon{margin:6px 2px 10px}.mon h2{font-size:20px;flex:1}.help{display:grid;grid-template-columns:96px minmax(0,1fr);margin:0;font-size:14px;line-height:1.5}.help dt,.help dd{margin:0;padding:7px 0;border-top:1px solid var(--line)}.help dt{font-weight:700}.help dt:first-of-type,.help dt:first-of-type+dd{border-top:0}dialog:has(.help){width:min(620px,calc(100vw - 24px))}
+/* 這次有調機 */
+#s-tune h2 .st{margin-left:auto}#tnask .row{margin:6px 0}.tnm{max-width:640px}.tnm td input{width:18px;height:18px;margin:0;accent-color:var(--link);display:inline-block;vertical-align:middle}.tnc{display:grid;place-items:center;height:100%;cursor:pointer}
+.tng{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:0 24px;margin-top:6px}.tnv{display:flex;align-items:center;gap:8px;padding:4px 0;border-top:1px solid var(--line)}.tnv b{flex:1}.tnv small{color:var(--mute);font-size:12px}.tnv label{display:flex;align-items:center;gap:4px;color:var(--mute);font-size:13px}.tnv .box{width:66px}.tnv .auto::placeholder{color:var(--ink)}.tnv .auto:placeholder-shown{background:none}#tnby{display:flex;flex-wrap:wrap;gap:4px 6px}#tnby label{border:1px solid var(--line);min-height:32px}#tnby label:has(:checked){border-color:var(--link);background:var(--in)}
+.tn{display:inline-block;font-size:12px;font-weight:700;line-height:1.35;padding:1px 6px;border-radius:4px;background:var(--line);color:var(--ink)}.tn.t1{background:light-dark(#fdeedb,#3f2f16);color:light-dark(#8a4b00,#ffc56b)}.tn.t2{background:light-dark(#e7e4fb,#2e2a52);color:light-dark(#463d9e,#bdb6ff)}.tn.t3{background:var(--soft);color:var(--mute);box-shadow:inset 0 0 0 1px var(--line)}.tn.t4{background:none;color:var(--warn);box-shadow:inset 0 0 0 1px var(--warn)}
+.ht .tnr0 td,.ht .tnr0 th{padding:3px 1px;vertical-align:top}.ht .tnr0 .tn{font-size:11.5px;padding:1px 3px;margin-bottom:2px}
+.tnl{list-style:none;padding:0;margin:0}.tnl li{display:grid;grid-template-columns:86px 130px 200px minmax(0,1fr);gap:4px 10px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line);font-size:13.5px}.tnl li:first-child{border-top:0}.tnl li>span:nth-child(2){color:var(--mute)}.tnl .lk{padding:0}
+@media(max-width:819px){.tng{grid-template-columns:1fr}.tnv{flex-wrap:wrap;gap:4px 8px}.tnv b{flex:1 1 40%}.tnl li{grid-template-columns:auto 1fr}.tnl li>span:nth-child(n+3){grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -332,9 +341,10 @@ tr.pt{background:light-dark(#eef5fd,#15243a)}tr.el{background:light-dark(#fdf2e3
 <script src="lib/supabase.js?v=4"></script>
 <script src="js/cloud.js?v=4"></script>
 <script src="js/calc.js?v=4"></script>
-<script src="js/l2.js?v=4"></script>
-<script src="js/l1.js?v=4"></script>
-<script src="js/l1y.js?v=4"></script>
+<script src="js/tune.js?v=1"></script>
+<script src="js/l2.js?v=5"></script>
+<script src="js/l1.js?v=5"></script>
+<script src="js/l1y.js?v=5"></script>
 <script src="js/pd.js?v=4"></script>
 <script src="js/mcc.js?v=4"></script>
 <script src="js/tank.js?v=4"></script>
@@ -346,6 +356,6 @@ tr.pt{background:light-dark(#eef5fd,#15243a)}tr.el{background:light-dark(#fdf2e3
 <script src="js/ctread.js?v=4"></script>
 <script src="js/excel.js?v=4"></script>
 <script src="js/store.js?v=4"></script>
-<script src="js/app.js?v=11"></script>
+<script src="js/app.js?v=12"></script>
 </body>
 </html>

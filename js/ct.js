@@ -469,7 +469,7 @@ function fresh(m){
   r.d[D.date]=dot(r.date); r.d[D.note]=D.text; return r;
 }
 function open(m,id){
-  saveNow(); const s=Store.d.reports[id]; rep=s&&s.m===m?copy(s):fresh(m); rep.d=rep.d||{}; rep.S=rep.S||{};
+  saveNow(); const s=Store.d.reports[id]; rep=s&&s.m===m?copy(s):fresh(m); rep.d=rep.d||{}; rep.S=rep.S||{}; was0=rep.date||"";
   document.querySelectorAll(".sec").forEach(x=>x.classList.toggle("on",x.id===DEFM[m].sec));
   document.querySelectorAll("[data-m]").forEach(a=>{ if(a.dataset.m===m) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
   eng().load(rep); attLoad(rep); head(); setView("form"); if(s||!id||Store.cloud) history.replaceState(null,"","#"+m+(s?"/"+rep.id:"")); scrollTo(0,0);
@@ -494,9 +494,15 @@ function saveNow(){
 }
 function newRep(){
   const D=DEFM[rep.m], n=D.year?4:7, o=list(rep.m).find(x=>x.date.slice(0,n)===today().slice(0,n));
-  if(o&&!confirm((D.year?"今年":"這個月")+"已經有一份了（"+dot(o.date)+"）。\n\n按「確定」另外開新的，按「取消」留在原本的畫面。")) return;
+  if(o&&openOld(o)) return open(rep.m,o.id);
   open(rep.m);
 }
+const twin=(m,d,not)=>{ const n=DEFM[m].year?4:7; return list(m).find(x=>x.id!==not&&x.date.slice(0,n)===d.slice(0,n)); };   // 同一個月（年保是同一年）的另一份
+const openOld=o=>confirm(o.date.slice(0,DEFM[o.m].year?4:7).replace("-"," 年 ")+(DEFM[o.m].year?" 年":" 月")+"已經有一份 "+DEFM[o.m].name+"（"+dot(o.date)+"）。\n\n按「確定」開原本那一份，按「取消」才會另外開新的。");
+let told="";
+function askDate(v){ const d=iso(v), n=DEFM[rep.m].year?4:7; if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||d.slice(0,n)===was0.slice(0,n)) return; const o=twin(rep.m,d,rep.id); if(!o||told===rep.id+o.id) return; told=rep.id+o.id;
+  if(confirm("這個日期的"+(DEFM[rep.m].year?"年度":"月份")+"已經有一份 "+DEFM[rep.m].name+"（"+dot(o.date)+"）。\n\n按「確定」開原本那一份，現在這份會留著；按「取消」這份照樣用這個日期。")) open(rep.m,o.id); }
+let was0="";
 function delRep(){ if(!confirm("刪除 "+dot(rep.date)+" 這份"+DEFM[rep.m].name+"？\n刪除後不能復原。")) return; const m=rep.m, id=rep.id; clearTimeout(timer); changed=false; Store.files.del(id); Store.del("reports",id); rep=null; first(m); }
 function first(m){ const n=DEFM[m].year?4:7, o=list(m).find(x=>x.date.slice(0,n)===today().slice(0,n)); open(m,o&&o.id); }   // 這個月有就開，沒有就開新的
 
@@ -532,8 +538,10 @@ on("rcancel",()=>{$("rdlg").style.display="none";}); on("rsave",()=>{ Store.put(
 on("rnew",newRep); on("rdel",delRep); on("bprint",doPrint); on("bdraft",saveDraft); on("bfin",()=>finish()); on("vform",()=>setView("form")); on("vhist",()=>setView("hist"));
 $("rlist").addEventListener("change",e=>open(rep.m,e.target.value));
 $("hist").addEventListener("click",e=>{ const b=e.target.closest("[data-open]"); if(b) open(rep.m,b.dataset.open); });
+Object.values(DEFM).forEach(D=>{ const e=document.querySelector('[data-k="'+D.date+'"]'); if(e) e.addEventListener("change",()=>{ if(rep&&DEFM[rep.m]===D) askDate(e.value||e.textContent); }); });
 addEventListener("pagehide",saveNow);
-const route=()=>{ const [m,id]=location.hash.slice(1).split("/"); if(!DEFM[m]) return location.replace("./"); if(rep&&rep.m===m&&(!id||id===rep.id)) return; if(id==="new") open(m); else if(id) open(m,id); else first(m); };
+// 雲端資料還沒到之前先不問，到了會再走一次
+const route=()=>{ const [m,id]=location.hash.slice(1).split("/"); if(!DEFM[m]) return location.replace("./"); if(rep&&rep.m===m&&(!id||id===rep.id)) return; if(id==="new"){ const o=twin(m,today()); open(m,o&&(Store.cloud||!window.claude)&&openOld(o)?o.id:undefined); } else if(id) open(m,id); else first(m); };
 addEventListener("hashchange",route);
 let first1=true; const H0=location.hash;
 Store.start(c=>{

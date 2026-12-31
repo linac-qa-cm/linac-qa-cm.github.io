@@ -1,7 +1,7 @@
 /* L1 月報（TG-51）：把輸入值算成要顯示、要印的文字，並判定每一項合不合格。畫面和 PDF 都用同一份結果。 */
 (function (root) {
   'use strict';
-  const C = root.Calc || require('./calc.js'), L2 = root.L2 || require('./l2.js');
+  const C = root.Calc || require('./calc.js'), L2 = root.L2 || require('./l2.js'), Tune = root.Tune || require('./tune.js');
   const { num, ok, rnd, fix, avg } = C;
 
   const E = ['6X', '10X', '6FFF', '6E', '9E'], PH = ['6X', '10X', '6FFF'], EL = ['6E', '9E'], LF = ['6X', '10X'];
@@ -166,7 +166,7 @@
     });
 
     const n = need(rep), r = L2.judge(SEC, n, fail, s => (s === 'a1' && (tip.meter || tip.chamber)) || (s === 'a6' && fail.a6x));
-    const auto = [L2.words('結果均符合標準。', r, fails, L2.changes(ctx.base, rep.id, BASE, ctx.since, rep.date)), L2.twice(rep, [['r', '輸出劑量', E], ['i5', 'A2-5', PH], ['d80', 'A2-6', EL]])].filter(Boolean).join('\n');
+    const auto = [L2.words('結果均符合標準。', r, fails, L2.changes(ctx.base, rep.id, BASE, ctx.since, rep.date), Tune.text(rep, o)), L2.twice(rep, [['r', '輸出劑量', E], ['i5', 'A2-5', PH], ['d80', 'A2-6', EL]])].filter(Boolean).join('\n');
     return { o, bad, tip, st: r.st, need: n, left: r.left, total: r.total, fails, info, auto, note: rep.note === null || rep.note === undefined ? auto : rep.note };
   }
   const dec = s => (String(s).trim().split('.')[1] || '').length;
