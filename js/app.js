@@ -938,7 +938,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
   function addCal() {
     const sn = [...new Set(cals().map(c => c.sn))];
     ask(`<h2>新增校正</h2><label class="fd">校正報告上的係數<select id="cq"><option value="ndw">游離腔，水吸收劑量 ND,W（L1 用）</option><option value="nk">游離腔，空氣克馬 NK（L2 用）</option><option value="pelec">靜電計係數</option></select></label>
-      <div class="flds"><label class="fd">序號<input id="cs" list="sns" autocomplete="off"></label><label class="fd">型號<input id="cm" autocomplete="off"></label><label class="fd">校正日期<input type="date" id="cd"></label><label class="fd"><span id="cvl"></span><input id="cv" inputmode="decimal" autocomplete="off"></label>
+      <div class="flds"><label class="fd">序號<input id="cs" list="sns" autocomplete="off"></label><label class="fd">型號<input id="cm" autocomplete="off" placeholder="填序號會自動帶出"></label><label class="fd">校正日期<input type="date" id="cd"></label><label class="fd"><span id="cvl"></span><input id="cv" inputmode="decimal" autocomplete="off"></label>
       <label class="fd" id="cal"><span>${AI}</span><input id="ca" inputmode="decimal" autocomplete="off"></label><label class="fd" id="crl">量程<input id="cr" autocomplete="off" value="10 nC"></label><label class="fd">報告編號<input id="cn" autocomplete="off"></label></div>
       <datalist id="sns">${sn.map(s => `<option value="${esc(s)}">`).join('')}</datalist><p id="cp" class="tip"></p><p class="bad" id="ce"></p>${acts('儲存')}`, () => {
       const q = $('#cq').value, v = num($('#cv').value), s = $('#cs').value.trim().replace(/^0+(?=\d)/, ''), dt = $('#cd').value, ai = num($('#ca').value), err = t => { $('#ce').textContent = t; return false; };
