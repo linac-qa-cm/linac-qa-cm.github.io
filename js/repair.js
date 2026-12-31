@@ -46,10 +46,10 @@
 
     /* 比較表：每一列是一個能量，cells 是 [標題, 基準鍵, 基準, 實測, 差, 單位] */
     function compare(rep, v, base) {
-      const B = k => { const h = C.base(base, k, rep.date); return h ? num(h.v) : NaN; }, D = k => M.BASE[k][1] ?? 2, T = {}, o = x => num(String(v.o[x] ?? '').replace('%', ''));
+      const B = k => { const h = C.base(base, k, rep.date); return h ? num(h.v) : NaN; }, D = k => (/^(tref|pdd)_/.test(k) ? 4 : M.BASE[k][1] ?? 2), T = {}, o = x => num(String(v.o[x] ?? '').replace('%', ''));
       const row = (g, e, cells) => { if (!cells.some(c => ok(c.now))) return; (T[g] = T[g] || []).push({ key: `${g}.${e}`, e, cells: cells.map(c => ({ ...c, now: ok(c.now) ? rnd(c.now, D(c.k)) : NaN })) }); };
       if (rep.sel.a1) M.E.forEach(e => { const d = o('dose.' + e), b = B('od_' + e); row('a1', e, [{ t: '跟 100 cGy 比', k: 'od_' + e, was: 100, now: d, d: d - 100, u: '%', fixed: true, lim: 2 }, { t: '跟上次基準比', k: 'od_' + e, was: b, now: d, d: (d - b) / b * 100, u: '%', lim: 2 }]); });
-      if (rep.sel.a5) M.PH.forEach(e => { const q = o((L1 ? 'tm.' : 'pr.') + e), b = B(PDD + e); row('a5', e, [{ t: L1 ? 'TPR15/5' : '15 cm ÷ 5 cm', k: PDD + e, was: b, now: q, d: (q - b) * 100, u: '%', lim: 2 }]); });
+      if (rep.sel.a5) M.PH.forEach(e => { const q = o((L1 ? 'raw.tm.' : 'raw.pr.') + e), b = B(PDD + e); row('a5', e, [{ t: L1 ? 'TPR15/5' : '15 cm ÷ 5 cm', k: PDD + e, was: b, now: q, d: (q - b) * 100, u: '%', lim: 2 }]); });
       if (rep.sel.a6) M.EL.forEach(e => { const q = o('dr1.' + e), b = B('r80_' + e); row('a6', e, [{ t: 'd80', k: 'r80_' + e, was: b, now: q, d: (q - b) * 100, u: '%', lim: 2 }]); });
       if (rep.sel.a7) M.E.forEach(e => row('a7', e, (e === '6FFF' ? ['6FFF', '8FFF'] : [e]).flatMap(x => flat(x).map(k => { const b = B(`${k}_${x}`), z = num(rep.fs[x][k]), y = k[1].toUpperCase(); return { t: k[0] === 's' ? `對稱 ${y}` : e === '6FFF' ? `${x === '8FFF' ? 8 : 3} cm ${y}` : `平坦 ${y}`, k: `${k}_${x}`, was: b, now: z, d: z - b, u: '%', lim: /X$|FFF$/.test(x) && k[0] === 'f' ? 2 : 3 }; }))));
       return T;
@@ -58,7 +58,7 @@
     /* 完成存檔要寫進基準的項目 → [{ k, v, old }]；同一個鍵只寫一次 */
     function picks(rep, vm, base) {
       const l = [], own = strip(base, rep.id), add = (k, v) => { if (l.some(x => x.k === k)) return; const h = C.base(own, k, rep.date); l.push({ k, v, old: h ? h.v : '' }); };
-      Object.values(vm.cmp).flat().filter(r => rep.nb[r.key]).forEach(r => r.cells.forEach(c => { if (ok(c.now)) add(c.k, /FFF$/.test(c.k) && c.k[0] === 'f' ? fix(c.now, 2) : /^r80_/.test(c.k) ? fix(c.now, 4) : c.now); }));
+      Object.values(vm.cmp).flat().filter(r => rep.nb[r.key]).forEach(r => r.cells.forEach(c => { if (ok(c.now)) add(c.k, /FFF$/.test(c.k) && c.k[0] === 'f' ? fix(c.now, 2) : /^(r80|tref|pdd)_/.test(c.k) ? fix(c.now, 4) : c.now); }));
       if (L1 && Object.keys(vm.cmp.a7 || {}).length && (vm.cmp.a7 || []).some(r => rep.nb[r.key])) add('flatdate', flatDay((C.base(own, 'flatdate', rep.date) || {}).v, M.E, e => rep.nb['a7.' + e], rep.date.replace(/-/g, '.')));
       return l;
     }

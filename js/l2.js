@@ -77,12 +77,15 @@
     return ok(a) && ok(b) && a > 0 && b > 0 ? (a + b) / 2 : NaN;
   }
 
+  // 光子 PDD 參考值：以前填兩位就印兩位；月報重做的多一位，跟上面的 ratio 對得起來
+  const digit = (k, v, d) => (/^pdd_/.test(k) && (String(v).split('.')[1] || '').length > 2 ? 3 : d);
+
   /* ctx = { cals: 校正紀錄, base: 基準值文件 } */
   function run(rep, ctx) {
     const o = {}, bad = {}, tip = {}, fails = [], fail = {}, info = {};
     const B = k => { const h = C.base(ctx.base, k, rep.date); return h ? h.v : ''; };
     const Bn = k => num(B(k));
-    Object.keys(BASE).forEach(k => { const d = BASE[k][1]; o['b.' + k] = d === null ? String(B(k)) : (ok(Bn(k)) ? (d ? fix(Bn(k), d) : String(B(k))) : ''); });
+    Object.keys(BASE).forEach(k => { const d = BASE[k][1]; o['b.' + k] = d === null ? String(B(k)) : (ok(Bn(k)) ? (d ? fix(Bn(k), digit(k, B(k), d)) : String(B(k))) : ''); });
     EL.forEach(e => { o['raw.r80_' + e] = String(B('r80_' + e)); }); VK.forEach(k => { o['raw.v_' + k] = String(B('v_' + k)); });   // 表單上照填的位數印
     const no = (sec, key, text) => { bad[key] = 1; fail[sec] = 1; fails.push(text); };
 
@@ -112,7 +115,7 @@
     /* A2-5 光子 PDD */
     PH.forEach(e => {
       const b = avg(rep.p15[e]), q = b / a[e], er = (q - Bn('pdd_' + e)) * 100;
-      o['p15a.' + e] = fix(b, 2); o['pr.' + e] = fix(q, 3); o['pe.' + e] = sgn(er, 2);
+      o['p15a.' + e] = fix(b, 2); o['pr.' + e] = fix(q, 3); o['raw.pr.' + e] = fix(q, 4); o['pe.' + e] = sgn(er, 2);
       if (ok(er) && Math.abs(rnd(er, 2)) > 2) no('a5', 'pe.' + e, `A2-5 ${e} 誤差 ${sgn(er, 2)}%（容許值 ±2%）`);
     });
 
@@ -246,7 +249,7 @@
     return [...g].map(say).concat([...mine].map(x => say(x) + '，本次起使用'));
   }
 
-  const api = { E, PH, EL, JAW, FS, FS2, VK, ANG, FLAT, SEC, TABS, ADD15, BASE, blank, run, need, speed, judge, words, changes, twice };
+  const api = { E, PH, EL, JAW, FS, FS2, VK, ANG, FLAT, SEC, TABS, ADD15, BASE, blank, run, need, speed, judge, digit, words, changes, twice };
   root.L2 = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

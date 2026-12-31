@@ -96,7 +96,7 @@
     /* A2-5 光子 TPR15/5：誤差照表單寫法，實測 − 參考 */
     PH.forEach(e => {
       const m5 = avg(rep.i5[e]), t = a[e] * Bn('ir_' + e) / m5, er = (t - Bn('tref_' + e)) * 100;
-      o['i5a.' + e] = fix(m5, 2); o['tm.' + e] = fix(t, 3); o['te.' + e] = ok(er) ? fix(er, 2) + '%' : '';
+      o['i5a.' + e] = fix(m5, 2); o['tm.' + e] = fix(t, 3); o['raw.tm.' + e] = fix(t, 4); o['te.' + e] = ok(er) ? fix(er, 2) + '%' : '';
       if (ok(er) && Math.abs(rnd(er, 2)) > 2) no('a5', 'te.' + e, `A2-5 ${e} 誤差 ${fix(er, 2)}%（容許值 ±2%）`);
     });
 
