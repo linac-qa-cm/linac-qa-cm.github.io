@@ -17,7 +17,7 @@
 <style>
 :root{color-scheme:light dark;
 --page:light-dark(#eef1f4,#0e141b);--bg:light-dark(#fff,#161e27);--ink:light-dark(#1a2530,#e4eaf0);--mute:light-dark(#5a6673,#9dabb8);--line:light-dark(#dde2e8,#2b3642);--rule:light-dark(#b8c2cc,#46535f);--soft:light-dark(#f5f7f9,#1c2630);
---navy:light-dark(#1f3a5f,#16304f);--link:light-dark(#1b559c,#8fbcf2);--hand:light-dark(#0a4fb5,#8ec0ff);--in:light-dark(#eaf2fd,#1d3047);--done:light-dark(#f8fbff,#18222d);--par:light-dark(#157044,#74d3a0);
+--navy:light-dark(#1f3a5f,#16304f);--link:light-dark(#1b559c,#8fbcf2);--hand:light-dark(#0a4fb5,#8ec0ff);--in:light-dark(#dce9fc,#1f3550);--done:light-dark(#f8fbff,#18222d);--par:light-dark(#157044,#74d3a0);
 --ok:light-dark(#157044,#74d3a0);--no:light-dark(#b3201f,#ff9a92);--nobg:light-dark(#fdeae8,#482021);--warn:light-dark(#8a4b00,#ffc56b);--warnbg:light-dark(#fff3df,#3a2c14);--h:28px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -90,8 +90,10 @@ main{max-width:1240px;margin:0 auto;padding:10px 14px 60px}
 .pan h2 .btn{margin-left:auto}
 .pan h3{font-size:14px;margin-bottom:4px}
 .st{margin-left:auto;font-size:13px;font-weight:400;color:var(--mute);white-space:nowrap}
-.st.pass{color:var(--ok);font-weight:700}.st.fail{color:var(--no);font-weight:700}
-.pan h2 .btn+.st{margin-left:4px}.bare .how{margin-top:0}
+button.st{border:0;background:none;padding:10px 6px;margin:-10px -6px -10px auto;color:var(--link);cursor:pointer;line-height:1.3}button.st:hover{text-decoration:underline}button.st:disabled{color:var(--mute);cursor:default;text-decoration:none}
+#total.go{cursor:pointer;color:var(--link)}#steps button:not([class~=pass],[class~=fail]) span{position:relative}#steps button:not([class~=pass],[class~=fail]) span::after{content:"";position:absolute;inset:-13px -6px -13px -4px}
+.st.pass,button.st.pass:disabled{color:var(--ok);font-weight:700}.st.fail,button.st.fail:disabled{color:var(--no);font-weight:700}
+.pan h2 .btn+.st{margin-left:-2px}.bare .how{margin-top:0}
 .fd{display:grid;gap:1px;align-content:start;font-size:12.5px;color:var(--mute)}
 .fd input,.fd select,.box,.pick{height:30px;border:1px solid var(--rule);border-radius:5px;padding:0 8px;background:var(--bg);color:var(--ink);font-size:14px;width:100%}
 .fd small{font-size:12px;min-height:0}
@@ -124,6 +126,8 @@ td input:placeholder-shown{background:var(--in)}
 td input::placeholder,.box::placeholder{color:var(--mute);opacity:1}
 td input.last:placeholder-shown,.box.last:placeholder-shown{background:none;box-shadow:inset 0 0 0 1px var(--line)}
 td input.same,output.ghost{color:var(--mute)}
+.vm output,.vm .byt input{display:none}.vm .byt output{display:inline}
+.box.auto::placeholder{color:var(--ink)}.box.auto:placeholder-shown{background:none}.box.over::placeholder{color:var(--no);font-weight:700}
 ol.how{padding-left:1.5em;line-height:1.6;margin:6px 0 0}.hh{margin-top:6px}ol.how li::marker{content:"(" counter(list-item) ") "}
 .lastmsg{font-size:13px;color:var(--mute)}.lastmsg:not(:empty){margin-bottom:8px}
 .cf{margin-right:auto}.cf.go{border-color:var(--link);color:var(--link);font-weight:700}
@@ -367,7 +371,7 @@ tr.pt{background:light-dark(#eef5fd,#15243a)}tr.el{background:light-dark(#fdf2e3
 <script src="js/calc.js?v=7"></script>
 <script src="js/tune.js?v=3"></script>
 <script src="js/l2.js?v=8"></script>
-<script src="js/l1.js?v=7"></script>
+<script src="js/l1.js?v=8"></script>
 <script src="js/l1y.js?v=5"></script>
 <script src="js/l2y.js?v=3"></script>
 <script src="js/pd.js?v=5"></script>
@@ -377,13 +381,13 @@ tr.pt{background:light-dark(#eef5fd,#15243a)}tr.el{background:light-dark(#fdf2e3
 <script src="js/forms.js?v=4"></script>
 <script src="js/l2yform.js?v=2"></script>
 <script src="js/readpdf.js?v=4"></script>
-<script src="js/pdfout.js?v=7"></script>
+<script src="js/pdfout.js?v=8"></script>
 <script src="js/ctdef.js?v=4"></script>
 <script src="js/ctread.js?v=4"></script>
 <script src="js/excel.js?v=4"></script>
 <script src="js/rota.js?v=2"></script>
 <script src="js/store.js?v=5"></script>
 <script src="js/l2yview.js?v=4"></script>
-<script src="js/app.js?v=26"></script>
+<script src="js/app.js?v=27"></script>
 </body>
 </html>

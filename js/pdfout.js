@@ -233,7 +233,7 @@
       L2.PH.forEach(e => [0, 1, 2].forEach(i => { v[`p15.${e}.${i}`] = read(rep.p15[e][i]); }));
       L2.EL.forEach(e => { v['dm.' + e] = o['b.dep_' + e] ? `${o['b.dep_' + e]} mm` : ''; });
       L2.EL.forEach(e => { v['b.r80_' + e] = o['raw.r80_' + e]; });
-      L2.VK.forEach(k => { v['b.v_' + k] = o['raw.v_' + k]; if (C.ok(C.num(rep.v[k].v))) v['vm.' + k] = String(rep.v[k].v).trim(); });
+      L2.VK.forEach(k => { v['b.v_' + k] = o['raw.v_' + k]; if (C.ok(C.num(rep.v[k].v)) && rep.v[k].t.every(t => String(t).trim() === '')) v['vm.' + k] = String(rep.v[k].v).trim(); });
       L2.E.forEach(e => { v['fd.' + e] = /X/.test(e) ? '10cm' : o['b.dep_' + e] ? `${o['b.dep_' + e]}mm` : ''; });
     }
     return v;

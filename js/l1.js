@@ -43,6 +43,12 @@
     };
   }
 
+  // 最大誤差沒填：四個 X、Y 裡離 10 cm 最多的，換成 mm；單位不對（差超過 2 cm）就不算
+  function lfAuto(rep) {
+    const d = LF.flatMap(e => ['X', 'Y'].map(k => Math.abs(num(rep.lf[e][k]) - 10)));
+    return d.every(x => ok(x) && x <= 2) ? rnd(Math.max(...d) * 10, 2) : NaN;
+  }
+
   function need(rep) {
     const n = {}, get = p => p.split('.').reduce((a, k) => (a === undefined || a === null ? a : a[k]), rep);
     const put = (s, ps) => { n[s] = ps.filter(p => String(get(p) ?? '').trim() === ''); n[s].all = ps.length; };
@@ -51,7 +57,7 @@
     put('a5', PH.flatMap(e => [0, 1, 2].map(i => `i5.${e}.${i}`)));
     put('a6', EL.flatMap(e => [0, 1, 2].map(i => `d80.${e}.${i}`)));
     put('a7', FE.flatMap(e => flat(e).map(([k]) => `fs.${e}.${k}`)));
-    put('a11', [...LF.flatMap(e => ['X', 'Y'].map(a => `lf.${e}.${a}`)), 'lfm']);
+    put('a11', LF.flatMap(e => ['X', 'Y'].map(a => `lf.${e}.${a}`))); if (!n.a11.length && !ok(lfAuto(rep)) && String(rep.lfm ?? '').trim() === '') n.a11.push('lfm');
     put('a12', ['g', 'c'].flatMap(a => [0, 1, 2, 3].map(i => `${a}.${i}`)));
     if (rep.c[2] === 'x') n.a12.all -= 1;                                // 180 度預設 x，不算已填
     put('a13', ['cross']);
@@ -126,7 +132,7 @@
       const v = num(rep.lf[e][k]); o[`lf.${e}.${k}`] = fix(v, 2);
       if (ok(v) && Math.abs(v - 10) > 2) tip.lf = '照野寬度的單位是 cm，例如 10.03';
     }));
-    const lm = Math.abs(num(rep.lfm)); o.lfmax = fix(lm, 2);
+    const lm = String(rep.lfm ?? '').trim() === '' ? lfAuto(rep) : Math.abs(num(rep.lfm)); o.lfmax = fix(lm, 2);
     if (ok(lm) && rnd(lm, 2) > 2) no('a11', 'lfm', `A2-11 光照野與輻射照野最大誤差 ${fix(lm, 2)} mm（容許值 ±2 mm）`);
 
     /* A2-12 角度 */
