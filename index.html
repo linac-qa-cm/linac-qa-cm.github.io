@@ -286,7 +286,9 @@ tr.pt{background:light-dark(#eef5fd,#15243a)}tr.el{background:light-dark(#fdf2e3
 .tn{display:inline-block;font-size:12px;font-weight:700;line-height:1.35;padding:1px 6px;border-radius:4px;background:var(--line);color:var(--ink)}.tn.t1{background:light-dark(#fdeedb,#3f2f16);color:light-dark(#8a4b00,#ffc56b)}.tn.t2{background:light-dark(#e7e4fb,#2e2a52);color:light-dark(#463d9e,#bdb6ff)}.tn.t3{background:var(--soft);color:var(--mute);box-shadow:inset 0 0 0 1px var(--line)}.tn.t4{background:none;color:var(--warn);box-shadow:inset 0 0 0 1px var(--warn)}
 .ht .tnr0 td,.ht .tnr0 th{padding:3px 1px;vertical-align:top}.ht .tnr0 .tn{font-size:11.5px;padding:1px 3px;margin-bottom:2px}
 .tnl{list-style:none;padding:0;margin:0}.tnl li{display:grid;grid-template-columns:86px 130px 200px minmax(0,1fr);gap:4px 10px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line);font-size:13.5px}.tnl li:first-child{border-top:0}.tnl li>span:nth-child(2){color:var(--mute)}.tnl .lk{padding:0}
-@media(max-width:819px){.tng{grid-template-columns:1fr}.tnv{flex-wrap:wrap;gap:4px 8px}.tnv b{flex:1 1 40%}.tnl li{grid-template-columns:auto 1fr}.tnl li>span:nth-child(n+3){grid-column:1/-1}}
+.nx{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}#nextbar{margin:0 0 10px;padding:8px 10px}.newb,.mix.newb{background:light-dark(#e7e4fb,#2e2a52)}.newb .bs{font-weight:700}
+.tnl li>.mv{grid-column:3/-1;max-width:620px;overflow-x:auto}.mv .cmp th,.mv .cmp td{height:28px;font-size:13px}.mv .cmp thead th{height:28px}.mv .cmp thead th:first-child{width:104px;white-space:nowrap}.mv .cmp thead th:last-child:not(:nth-child(-n+3)){width:auto}
+@media(max-width:819px){.tng{grid-template-columns:1fr}.tnv{flex-wrap:wrap;gap:4px 8px}.tnv b{flex:1 1 40%}.tnl li{grid-template-columns:auto 1fr}.tnl li>span:nth-child(n+3),.tnl li>.mv{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -321,6 +323,7 @@ tr.pt{background:light-dark(#eef5fd,#15243a)}tr.el{background:light-dark(#fdf2e3
       <ul id="files"></ul><div id="fmsg"></div>
     </div>
     <p class="tip" id="pullmsg"></p>
+    <div class="warn nx" id="nextbar" hidden></div>
     <div id="steps" role="tablist" aria-label="分頁"></div>
     <div id="form"></div>
     <p class="key"><span><b style="color:var(--hand)">藍字</b>手動輸入</span><span><b style="color:var(--par)">綠字</b>參數，按一下可以改</span><span><b>黑字</b>自動計算</span></p>
@@ -340,25 +343,25 @@ tr.pt{background:light-dark(#eef5fd,#15243a)}tr.el{background:light-dark(#fdf2e3
 
 <script src="lib/supabase.js?v=4"></script>
 <script src="js/cloud.js?v=4"></script>
-<script src="js/calc.js?v=4"></script>
+<script src="js/calc.js?v=5"></script>
 <script src="js/tune.js?v=3"></script>
-<script src="js/l2.js?v=5"></script>
-<script src="js/l1.js?v=5"></script>
+<script src="js/l2.js?v=6"></script>
+<script src="js/l1.js?v=6"></script>
 <script src="js/l1y.js?v=5"></script>
 <script src="js/l2y.js?v=1"></script>
 <script src="js/pd.js?v=4"></script>
 <script src="js/mcc.js?v=4"></script>
 <script src="js/tank.js?v=5"></script>
-<script src="js/repair.js?v=4"></script>
+<script src="js/repair.js?v=5"></script>
 <script src="js/forms.js?v=4"></script>
 <script src="js/l2yform.js?v=1"></script>
 <script src="js/readpdf.js?v=4"></script>
-<script src="js/pdfout.js?v=5"></script>
+<script src="js/pdfout.js?v=6"></script>
 <script src="js/ctdef.js?v=4"></script>
 <script src="js/ctread.js?v=4"></script>
 <script src="js/excel.js?v=4"></script>
 <script src="js/store.js?v=4"></script>
-<script src="js/l2yview.js?v=1"></script>
-<script src="js/app.js?v=14"></script>
+<script src="js/l2yview.js?v=2"></script>
+<script src="js/app.js?v=15"></script>
 </body>
 </html>

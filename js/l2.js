@@ -228,21 +228,22 @@
   function changes(doc, rid, BASE, since, date) {
     const g = new Map();
     Object.keys(BASE).forEach(k => ((doc || {})[k] || []).forEach(x => {
-      if (!x.rid || x.rid !== rid) return;
+      if (!x.rid || x.rid !== rid || (x.src && since !== undefined)) return;      // 月報勾「設為新基準」的，下面另外寫一句
       const w = v => (BASE[k][1] && ok(num(v)) ? fix(num(v), BASE[k][1]) : String(v) === '' ? '空白' : v), y = x.why || '';
       if (!g.has(y)) g.set(y, []);
       g.get(y).push(`${BASE[k][0]} ${w(x.old)} 改為 ${w(x.v)}`);
     }));
     return [...g].map(([y, l]) => l.join('、') + (y ? `（${y}）` : '')).concat(since === undefined ? [] : renew(doc, rid, BASE, since, date));
   }
-  // 上一份報告之後，由維修後或年度校驗後檢測重做的基準：每次檢測寫一句
+  // 上一份報告之後，由檢測或別份月報重做的基準：每次寫一句；自己這份設的也寫一句
   function renew(doc, rid, BASE, since, date) {
-    const g = new Map(), nm = k => (k.startsWith('od_') ? '輸出劑量' : /^(tref|pdd)_/.test(k) ? 'A2-5' : k.startsWith('r80_') ? 'A2-6' : /^[fs][xy]_/.test(k) ? '平坦性與對稱性' : '');
+    const g = new Map(), mine = new Map(), nm = k => (k.startsWith('od_') ? '輸出劑量' : /^(tref|pdd)_/.test(k) ? 'A2-5' : k.startsWith('r80_') ? 'A2-6' : /^[fs][xy]_/.test(k) ? '平坦性與對稱性' : '');
     Object.keys(BASE).forEach(k => ((doc || {})[k] || []).forEach(x => {
-      if (!x.src || x.rid === rid || x.from > date || x.from <= since || !nm(k)) return;
-      const y = `${String(x.day || x.from).replace(/-/g, '.')} ${x.src}後重做`, m = g.get(y) || g.set(y, new Map()).get(y), e = k.split('_')[1].replace('8FFF', '6FFF'); m.set(nm(k), (m.get(nm(k)) || new Set()).add(e));
+      const own = x.rid === rid; if (!x.src || !nm(k) || (!own && (x.from > date || x.from <= since))) return;
+      const G = own ? mine : g, y = own ? `${x.src}後重做` : `${String(x.day || x.from).replace(/-/g, '.')} ${x.src}後重做`, m = G.get(y) || G.set(y, new Map()).get(y), e = k.split('_')[1].replace('8FFF', '6FFF'); m.set(nm(k), (m.get(nm(k)) || new Set()).add(e));
     }));
-    return [...g].map(([y, m]) => `${y}${[...m].map(([n, es]) => `${n}（${[...es].join('、')}）`).join('、')}的基準值`);
+    const say = ([y, m]) => `${y}${[...m].map(([n, es]) => `${n}（${[...es].join('、')}）`).join('、')}的基準值`;
+    return [...g].map(say).concat([...mine].map(x => say(x) + '，本次起使用'));
   }
 
   const api = { E, PH, EL, JAW, FS, FS2, VK, ANG, FLAT, SEC, TABS, ADD15, BASE, blank, run, need, speed, judge, words, changes, twice };

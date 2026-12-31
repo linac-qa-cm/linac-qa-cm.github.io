@@ -1,4 +1,4 @@
-/* 維修後（或年度校驗後）檢測：算法跟月報同一套，只看這次勾的項目，不印報告。
+/* 維修後（或年度校驗後）檢測，還有月報的「設為新基準」：算法跟月報同一套，只看這次勾的項目，不印報告。
    每一項可以只比較，或在完成存檔時設為新基準；舊的基準留著，用日期分版本。 */
 (function (root) {
   'use strict';
@@ -58,11 +58,20 @@
     /* 完成存檔要寫進基準的項目 → [{ k, v, old }]；同一個鍵只寫一次 */
     function picks(rep, vm, base) {
       const l = [], own = strip(base, rep.id), add = (k, v) => { if (l.some(x => x.k === k)) return; const h = C.base(own, k, rep.date); l.push({ k, v, old: h ? h.v : '' }); };
-      Object.values(vm.cmp).flat().filter(r => rep.nb[r.key]).forEach(r => r.cells.forEach(c => { if (ok(c.now)) add(c.k, /FFF$/.test(c.k) && c.k[0] === 'f' ? fix(c.now, 2) : c.now); }));
-      if (L1 && Object.keys(vm.cmp.a7 || {}).length && (vm.cmp.a7 || []).some(r => rep.nb[r.key])) add('flatdate', rep.date.replace(/-/g, '.'));
+      Object.values(vm.cmp).flat().filter(r => rep.nb[r.key]).forEach(r => r.cells.forEach(c => { if (ok(c.now)) add(c.k, /FFF$/.test(c.k) && c.k[0] === 'f' ? fix(c.now, 2) : /^r80_/.test(c.k) ? fix(c.now, 4) : c.now); }));
+      if (L1 && Object.keys(vm.cmp.a7 || {}).length && (vm.cmp.a7 || []).some(r => rep.nb[r.key])) add('flatdate', flatDay((C.base(own, 'flatdate', rep.date) || {}).v, M.E, e => rep.nb['a7.' + e], rep.date.replace(/-/g, '.')));
       return l;
     }
-    return { ...M, TABS, blank, run, picks, uses, KIND, CAN, mach: m, ph: L1 };
+    // 月報直接換基準：keys 是有勾的 { 'a7.6X': 1 }，用這份量到的值，四項都可以換
+    function month(rep, v, keys, base) { const r = { ...rep, sel: { a1: 1, a5: 1, a6: 1, a7: 1 }, nb: keys }; return picks(r, { cmp: compare(r, v, strip(base, rep.id)) }, base); }
+    return { ...M, TABS, blank, run, picks, month, uses, KIND, CAN, mach: m, ph: L1 };
+  }
+
+  // 平坦對稱的基準日期：只換了幾個能量，就寫「原本的日期、新的日期（6X、9E）」
+  function flatDay(was, E, on, day) {
+    const p = String(was || '').split(/、(?=\d{4}\.)/).map(s => s.match(/^([\d.]+)(?:（(.+)）)?$/)).filter(Boolean), of = e => (p.find(m => m[2] && m[2].split('、').includes(e)) || p.find(m => !m[2]) || [])[1];
+    const g = new Map(); E.forEach(e => { const d = on(e) ? day : of(e) || day; g.set(d, [...(g.get(d) || []), e]); });
+    const l = [...g].sort((a, b) => b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1)); return l.map(([d, es], i) => (i ? `${d}（${es.join('、')}）` : d)).join('、');
   }
 
   /* 把這份設的基準寫進去（先拿掉同一份上次設的，再放新的），其他版本不動 */
