@@ -126,8 +126,8 @@
   const pick = (t, g = '') => `<button class="btn sm" type="button" data-choose="${g}">${t}</button>`;
   const pe = e => (/E$/.test(e) ? 'el' : 'pt');   // 光子淡藍底、電子淡橘底
   // 平坦性、對稱性：左右兩個表，每個都是 X、Y 各三欄
-  const flatTbl = (F, doc, es, nm, a, b) => tbl(`<thead><tr><th rowspan="2">Energy</th><th colspan="3">X (Cross-plan)</th><th colspan="3" class="gl">Y (In-plan)</th></tr><tr><th>ref</th><th>meas</th><th>error</th><th class="gl">ref</th><th>meas</th><th>error</th></tr></thead>`,
-    '<tbody>' + es.map(e => tr(nm[e] || e, [[a, 0], [b, 1]].flatMap(([k, g]) => [bas(`${k}_${e}`, doc).replace('<td>', g ? '<td class="gl">' : '<td>'), inp(F, `fs.${e}.${k}`, `${nm[e] || e} ${k[0] === 'f' ? '平坦性' : '對稱性'} ${g ? 'Y' : 'X'} 實測`), out(`fe.${e}.${k}`)]), pe(e))).join('') + '</tbody>', 58, '', 'oiooio');
+  const flatTbl = (F, doc, es, nm, a, b, ph = '') => tbl(`<thead><tr><th rowspan="2">Energy</th><th colspan="3">X (Cross-plan)</th><th colspan="3" class="gl">Y (In-plan)</th></tr><tr><th>ref</th><th>meas</th><th>error</th><th class="gl">ref</th><th>meas</th><th>error</th></tr></thead>`,
+    '<tbody>' + es.map(e => tr(nm[e] || e, [[a, 0], [b, 1]].flatMap(([k, g]) => [(ph ? `<td class="par"><output data-o="phb.${e}.${k}"></output></td>` : bas(`${k}_${e}`, doc)).replace(/^<td( class="par)?/, g ? (m, c) => (c ? '<td class="par gl' : '<td class="gl"') : '$&'), inp(F, `${ph ? 'fsp' : 'fs'}.${e}.${k}`, `${ph}${nm[e] || e} ${k[0] === 'f' ? '平坦性' : '對稱性'} ${g ? 'Y' : 'X'} 實測`), out(`${ph ? 'phe' : 'fe'}.${e}.${k}`)]), pe(e))).join('') + '</tbody>', 58, '', 'oiooio');
   // 6FFF 的 3 cm、8 cm 是平坦性才分的兩個位置；對稱性看整個照野，只寫 6FFF
   const flats = (F, doc, es, nm) => `<div class="cols c2" data-s="a7">${pan(`<h3>平坦性</h3>${flatTbl(F, doc, es, nm, 'fx', 'fy')}`)}${pan(`<h3>對稱性</h3>${flatTbl(F, doc, es.filter(e => e !== '8FFF'), { ...nm, '6FFF': (nm['6FFF'] || '').replace('<small>3 cm</small>', '') }, 'sx', 'sy')}`)}</div>`;
   const angle = (F, f) => tbl(hd(ANG.map(a => a + '°')), '<tbody>' + tr('Gantry', ANG.map((a, i) => inp(F, `g.${i}`, `Gantry ${a} 度`))) + tr('Collimator', ANG.map((a, i) => f(a, i))) + '</tbody>', 84);
@@ -547,7 +547,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
         const c = mk === 'L1' ? mccOf(e) : null, f2 = v => fix(v, 2);
         if (c && e === '6FFF') { put('6FFF', { fx: f2(c.X.m3), fy: f2(c.Y.m3), sx: f2(c.X.sym), sy: f2(c.Y.sym) }); put('8FFF', { fx: f2(c.X.m8), fy: f2(c.Y.m8) }); }
         else if (c) put(e, { fx: f2(c.X.flat), fy: f2(c.Y.flat), sx: f2(c.X.sym), sy: f2(c.Y.sym) });
-        const h = fx && mk === 'L1' ? mccOf(e, 1) : null;                      // 有假體：只留存
+        const h = fx && mk === 'L1' ? mccOf(e, 1) : null;                      // 有假體：另外存一組
         if (h && e === '6FFF') { rep.fsp['6FFF'] = { fx: f2(h.X.m3), fy: f2(h.Y.m3), sx: f2(h.X.sym), sy: f2(h.Y.sym) }; rep.fsp['8FFF'] = { fx: f2(h.X.m8), fy: f2(h.Y.m8) }; }
         else if (h) rep.fsp[e] = { fx: f2(h.X.flat), fy: f2(h.Y.flat), sx: f2(h.X.sym), sy: f2(h.Y.sym) };
         if (!b[e]) return;                      // 有 BeamAdjust 的 PDF 就以它印的數字為準
@@ -567,7 +567,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
   }
 
   function askGrp(list) {                       // 直接拖進來的 .mcc 看不出有沒有假體，要問
-    const l = [...list], f = ask(`<h2>這些 .mcc 是哪一組？</h2><p>${l.filter(x => /\.mcc$/i.test(x.name)).map(x => esc(x.name)).join('<br>')}</p><div class="row"><button class="btn" type="button" data-no>取消</button><button class="btn" type="button" id="gph">有假體，只留存</button><button class="btn main">無假體，拿來比較</button></div>`, () => { setTimeout(() => take(l, 'np')); });
+    const l = [...list], f = ask(`<h2>這些 .mcc 是哪一組？</h2><p>${l.filter(x => /\.mcc$/i.test(x.name)).map(x => esc(x.name)).join('<br>')}</p><div class="row"><button class="btn" type="button" data-no>取消</button><button class="btn" type="button" id="gph">有假體</button><button class="btn main">無假體</button></div>`, () => { setTimeout(() => take(l, 'np')); });
     f.querySelector('#gph').onclick = () => { dlg.close(); take(l, 'ph'); };
   }
 
@@ -651,8 +651,9 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
     return `<section class="pan"><h2><b>${mk} 檢測資料</b><small>不印正式報告，跟月報、年度分開記</small></h2><div class="flds fxf"><div class="fd" id="fxkind"><span>類型</span>${yn('kind', [['fix', '維修後'], ['cal', '年度校驗後']])}</div><label class="fd">檢測日期<input type="date" data-f="date" id="fx-date"></label><label class="fd wide"><span id="whyl">維修原因</span><input data-f="why" id="fx-why" autocomplete="off" placeholder=" "></label><label class="fd all">備註<textarea data-f="memo" id="fx-memo" rows="2"></textarea></label></div></section>
       <section class="pan"><h2><b>這次要測的項目</b><small>只勾要測的，其他頁面會收起來</small></h2><div class="sels">${M.SEC.map(([k, a, t]) => `<label><input type="checkbox" data-sel="${k}"><span><b>${t}</b><small>${a}</small></span></label>`).join('')}</div><p class="tip" id="selmsg"></p></section>`;
   }
-  const phTbl = () => { const F = L1M.FE, n = e => ({ '6FFF': '6FFF<small>3 cm</small>', '8FFF': '6FFF<small>8 cm</small>' }[e] || e), t = { fx: '平坦性 X', fy: '平坦性 Y', sx: '對稱性 X', sy: '對稱性 Y' };
-    return `<section class="pan k-k" data-s="a7"><h2><b>有假體</b><small>只留存，不比較、不當基準</small>${pick('讀有假體 .mcc', 'ph')}</h2>${tbl(hd(['平坦 X', '平坦 Y', '對稱 X', '對稱 Y'], 'Energy'), '<tbody>' + F.map(e => tr(n(e), Object.keys(t).map(k => (e === '8FFF' && k[0] === 's' ? say('') : inp('l1', `fsp.${e}.${k}`, `有假體 ${e} ${t[k]}`))), pe(e))).join('') + '</tbody>', 64)}</section>`; };
+  const PHSUB = () => `基準是 ${ymd(Calc.PH0)} 那組，只比較，不影響合不合格`;
+  const phTbl = () => { const F = L1M.FE, n = { '6FFF': '6FFF<small>3 cm</small>', '8FFF': '6FFF<small>8 cm</small>' }, t = (h, es, m, a, b) => `<div><h3>${h}</h3>${flatTbl('l1', 'L1', es, m, a, b, '有假體 ')}</div>`;
+    return `<section class="pan k-k" data-s="a7"><h2><b>有假體</b><small>${PHSUB()}</small>${pick('讀有假體 .mcc', 'ph')}</h2><div class="cols c2">${t('平坦性', F, n, 'fx', 'fy')}${t('對稱性', F.filter(e => e !== '8FFF'), {}, 'sx', 'sy')}</div></section>`; };
   const cmpHtml = () => '<div id="cmp"></div>';
   function paintSel() {
     if (!fx) return; const use = s => (s === 'kit' ? !!rep.sel.a1 : M.uses(rep, s));
@@ -676,11 +677,12 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
     const cell = c => (c && ok(c.now) ? `<td class="${bad(c) ? 'bad' : ''}"><b>${fix(c.now, 2)}</b><small>${fix(c.was, 2) || '—'}　${sg(c)}</small></td>` : '<td>—</td>');
     const near = c => ok(c.d) && !bad(c) && Math.abs(Calc.rnd(c.d, 2)) >= c.lim / 2;
     const tri = c => (c && ok(c.now) ? `<td class="par gl">${fix(c.was, 2) || '—'}</td><td>${fix(c.now, 2)}</td><td class="${bad(c) ? 'bad' : near(c) ? 'near' : ''}">${sg(c)}</td>` : '<td class="gl"></td><td></td><td></td>');
-    const fsT = (t, i, j, w8) => `<section class="pan"><h3>${t}</h3><table class="cmp fs3"><thead><tr><th rowspan="2">能量</th><th colspan="3" class="gl">X</th><th colspan="3" class="gl">Y</th></tr><tr>${'<th class="gl">基準</th><th>實測</th><th>差</th>'.repeat(2)}</tr></thead><tbody>${(T.a7 || []).map(x => `<tr class="${pe(x.e)}"><th scope="row">${x.e}${w8 && x.e === '6FFF' ? '<small>3 cm</small>' : ''}</th>${tri(x.cells[i])}${tri(x.cells[j])}</tr>${w8 && x.e === '6FFF' ? `<tr class="pt"><th scope="row">6FFF<small>8 cm</small></th>${tri(x.cells[4])}${tri(x.cells[5])}</tr>` : ''}`).join('')}</tbody></table></section>`;
+    const fsT = (t, i, j, w8, R = T.a7 || []) => `<section class="pan"><h3>${t}</h3><table class="cmp fs3"><thead><tr><th rowspan="2">能量</th><th colspan="3" class="gl">X</th><th colspan="3" class="gl">Y</th></tr><tr>${'<th class="gl">基準</th><th>實測</th><th>差</th>'.repeat(2)}</tr></thead><tbody>${R.map(x => `<tr class="${pe(x.e)}"><th scope="row">${x.e}${w8 && x.e === '6FFF' ? '<small>3 cm</small>' : ''}</th>${tri(x.cells[i])}${tri(x.cells[j])}</tr>${w8 && x.e === '6FFF' ? `<tr class="pt"><th scope="row">6FFF<small>8 cm</small></th>${tri(x.cells[4])}${tri(x.cells[5])}</tr>` : ''}`).join('')}</tbody></table></section>`;
     const a7 = T.a7 ? `<section class="pan">${hd2('a7', '平坦性、對稱性', '光子淡藍、電子淡橘；差接近容許值變橘，超出變紅')}<div class="cols c2">${fsT('平坦性', 0, 1, 1)}${fsT('對稱性', 2, 3, 0)}</div><p class="nbl"><span>設為新基準：</span>${T.a7.map(x => `<label class="${pe(x.e)}"><input type="checkbox" data-nb="${x.key}" value="1"${on(x.key) ? ' checked' : ''}>${x.e}</label>`).join('')}<small>沒勾就是只比較</small></p></section>` : '';
     const p = picks().filter(x => x.k !== 'flatdate'), from = startOf(), hit = p.length ? Object.values(Store.d.reports).filter(x => x.m === mk && !x.ext && x.date >= from).map(x => ymd(x.date)).sort() : [], had = Repair.mine(Store.d.base[mk], rep.id).length;
-    const last = mk === 'L1' ? mine().filter(x => x.id !== rep.id && x.date <= rep.date && Object.values(x.fsp || {}).some(y => Object.values(y).some(z => !bare(z)))).sort((a, b) => (a.date < b.date ? 1 : -1))[0] : null, hasPh = mk === 'L1' && L1M.FE.some(e => Object.values(rep.fsp[e]).some(z => !bare(z)));
-    const ph = hasPh ? `<section class="pan"><h2><b>有假體</b><small>只留存。${last ? `小字是 ${ymd(last.date)} 的值和差` : '之後再量，會在這裡跟這次比'}</small></h2><table class="cmp"><thead><tr><th>能量</th><th>平坦 X</th><th>平坦 Y</th><th>對稱 X</th><th>對稱 Y</th></tr></thead><tbody>${L1M.FE.filter(e => Object.values(rep.fsp[e]).some(z => !bare(z))).map(e => `<tr class="${pe(e)}"><th scope="row">${e === '8FFF' ? '6FFF<small>8 cm</small>' : e === '6FFF' ? '6FFF<small>3 cm</small>' : e}</th>${['fx', 'fy', 'sx', 'sy'].map(k => { const z = num(rep.fsp[e][k]), y = last ? num(((last.fsp || {})[e] || {})[k]) : NaN; return ok(z) ? `<td><b>${fix(z, 2)}</b>${ok(y) ? `<small>${fix(y, 2)}　${Calc.sgn(z - y, 2)}</small>` : ''}</td>` : '<td></td>'; }).join('')}</tr>`).join('')}</tbody></table></section>` : '';
+    // 有假體：跟 2025.09.20 的基準比，不變色，也不影響合不合格
+    const pc = (e, k) => ({ was: num(vm.o[`phb.${e}.${k}`]), now: num(rep.fsp[e][k]), d: num(rep.fsp[e][k]) - num(vm.o[`phb.${e}.${k}`]), lim: Infinity }), pR = mk !== 'L1' ? [] : L1M.E.map(e => ({ e, cells: ['fx', 'fy', 'sx', 'sy'].map(k => pc(e, k)).concat(e === '6FFF' ? ['fx', 'fy'].map(k => pc('8FFF', k)) : []) })).filter(x => x.cells.some(c => ok(c.now)));
+    const ph = pR.length ? `<section class="pan"><h2><b>有假體</b><small>${PHSUB()}</small></h2><div class="cols c2">${fsT('平坦性', 0, 1, 1, pR)}${fsT('對稱性', 2, 3, 0, pR)}</div></section>` : '';
     const any = Object.keys(T).length;
     const ae = document.activeElement, f = ae && box.contains(ae) ? (ae.dataset.nb ? `[data-nb="${ae.dataset.nb}"][value="${ae.value}"]` : ae.dataset.nball ? `[data-nball="${ae.dataset.nball}"]` : ae.id ? '#' + ae.id : '') : '';
     box.innerHTML = (any ? wrap('a1', '輸出劑量', '基準存這次量到的 cGy，月報合不合格還是跟 100 cGy 比', ['實測 cGy', '跟 100 差 %', '上次基準', '跟基準差 %'], (T.a1 || []).map(x => { const [a, b] = x.cells; return `<tr><th scope="row">${x.e}</th><td><b>${fix(a.now, 2)}</b></td><td class="${bad(a) ? 'bad' : ''}">${sg(a)}</td><td class="par">${fix(b.was, 2) || '—'}</td><td class="${bad(b) ? 'bad' : ''}">${sg(b)}</td><td class="pk">${seg2(x.key, on(x.key))}</td></tr>`; }).join('')) +

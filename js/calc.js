@@ -71,6 +71,10 @@
   }
   // 還沒有人改過就用這裡的：SAD 90 的 30*30，用同一塊假體在計畫系統算 10*10 和 30*30 的劑量相除
   const DEF = { s9_6X: [{ v: '1.152', from: '2000-01-01' }], s9_10X: [{ v: '1.115', from: '2000-01-01' }] };
+  // L1 有假體的平坦性、對稱性：2025.09.20 那組 .mcc 當初始基準，只比較（8FFF 是 6FFF 在 8 cm 那一列）
+  const PH0 = '2025-09-20';
+  Object.entries({ '6X': [1.98, 2.09, .61, .59], '10X': [1.33, 1.47, .25, .34], '6FFF': [96.58, 96.58, .60, .26], '8FFF': [82.34, 81.82], '6E': [1.97, 2.02, .37, .28], '9E': [1.14, 1.13, .27, .32] })
+    .forEach(([e, a]) => a.forEach((v, i) => { DEF[`ph_${['fx', 'fy', 'sx', 'sy'][i]}_${e}`] = [{ v, from: PH0 }]; }));
   // 基準值：同一項目可以有很多版，取檢查日當天或之前最近的一版
   function base(doc, key, date) {
     const a = [...(DEF[key] || []), ...((doc || {})[key] || [])].sort((x, y) => (x.from < y.from ? -1 : x.from > y.from ? 1 : 0));      // 同一天的，後寫的算數
@@ -79,7 +83,7 @@
     return hit.length ? hit[hit.length - 1] : a[0].src ? null : a[0];   // 之後才由檢測設的基準，不回頭用在更早的報告
   }
 
-  const api = { num, ok, rnd, fix, sgn, avg, mmHg, ctp, ngas, dose21, kq, cf51, cf51e, dose51, d80, pick, base };
+  const api = { num, ok, rnd, fix, sgn, avg, mmHg, ctp, ngas, dose21, kq, cf51, cf51e, dose51, d80, pick, base, PH0 };
   root.Calc = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

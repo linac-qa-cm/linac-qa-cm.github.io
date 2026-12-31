@@ -17,7 +17,7 @@
 
     function blank(rid, date) {
       const r = M.blank(rid, date); Object.assign(r, { m: id, kind: 'fix', why: '', sel: { a1: 1, a7: 1 }, nb: {}, from: '', memo: '' });
-      if (L1) r.fsp = Object.fromEntries(FE.map(e => [e, Object.fromEntries(flat(e).map(k => [k, '']))]));   // 有假體：只留存
+      if (L1) r.fsp = Object.fromEntries(FE.map(e => [e, Object.fromEntries(flat(e).map(k => [k, '']))]));   // 有假體：另外存，跟有假體自己的基準比，不判合格
       return r;
     }
     const has = v => String(v ?? '').trim() !== '';
@@ -41,6 +41,7 @@
       const r = L2.judge(SEC, n, st, s => (s === 'a1' && rep.sel.a1 && (v.tip.meter || v.tip.chamber)) || (s === 'a6' && M.EL.some(e => v.tip['x.' + e] && !/合格$/.test(v.tip['x.' + e]))));
       M.SEC.forEach(([s]) => { if (!uses(rep, s)) r.st[s] = 'skip'; });
       if (!SEC.length) r.total = '';
+      if (L1) FE.forEach(e => flat(e).forEach(k => { const h = C.base(own, `ph_${k}_${e}`, rep.date), z = num((rep.fsp[e] || {})[k]), b = h ? num(h.v) : NaN; v.o[`phb.${e}.${k}`] = fix(b, 2); v.o[`phe.${e}.${k}`] = ok(z) ? fix(z - b, 2) : ''; }));
       return { ...v, need: n, st: r.st, left: r.left, total: r.total, cmp: compare(rep, v, own), note: rep.memo };
     }
 
