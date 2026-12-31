@@ -101,13 +101,12 @@
     }); });
     o.cmax = cm.length ? fix(Math.max(...cm), 1) : ''; o.couch = fail.y3 ? '不合格' : full ? 'ok' : '';
 
-    /* A3-25 照野因子的 SAD 90 重測：只記錄，不拿來判定 */
-    const again = [];
+    /* A3-25 照野因子的 SAD 90 重測：30*30 假體不夠大、散射不完整，SAD 100 超出時改看這裡（跟同一個 Reference 比） */
+    const again = [], e90 = {}, by90 = [], ask90 = [];
     PH.forEach(e => {
-      const a = num(rep.rt[e].a), b = num(rep.rt[e].b), q = b / a, er = (q - Bn(`sf_${e}_30`)) * 100; o['rtr.' + e] = fix(q, 3); o['rte.' + e] = fix(er, 2);
+      const a = num(rep.rt[e].a), b = num(rep.rt[e].b), q = b / a, er = (q - Bn(`sf_${e}_30`)) * 100; o['rtr.' + e] = fix(q, 3); o['rte.' + e] = fix(er, 2); e90[e] = ok(er) ? er : NaN;
       if (ok(q)) again.push([e, `SAD 90cm 10*10, ${raw(rep.rt[e].a)}nC    30*30, ${raw(rep.rt[e].b)}nC, Ratio =${fix(q, 5)}, Error= ${fix(er, 3)}`]);
     });
-    const line = again.length === 1 && again[0][0] === '6X' ? [again[0][1]] : again.map(([e, t]) => `${e}  ${t}`); o.rt = line[0] || ''; o.rt2 = line[1] || '';   // 只有 6X 就跟原表單一樣不寫能量
 
     /* A3-25 照野因子、A3-26 電子錐因子 */
     const factor = (sec, name, es, ks, zero, src, pre) => es.forEach(e => {
@@ -115,10 +114,17 @@
       ks.forEach(k => {
         const v = num(rep[src][e][k]), q = v / z, er = (q - Bn(`${pre}_${e}_${k}`)) * 100, id = `${src}e.${e}.${k}`, r = src === 's' && k === '30' && o['rte.' + e] ? `，SAD 90 重測 ${o['rte.' + e]}%` : '';
         o[`${src}.${e}.${k}`] = asis(rep[src][e][k], 2); o[`${src}r.${e}.${k}`] = fix(q, 3); o[id] = fix(er, 2);
+        if (src === 's' && k === '30' && over(er)) {
+          if (!ok(e90[e])) { ask90.push(e); tip['ask90.' + e] = '30*30 超出 2%，請補量 SAD 90'; return; }
+          tip['by90.' + e] = `30*30 以 SAD 90 判定：${o['rte.' + e]}`; if (!over(e90[e])) { by90.push(e); return; } bad['rte.' + e] = 1;
+        }
         if (over(er)) no(sec, id, `${name} ${e} ${k}*${k} 誤差 ${fix(er, 2)}%（容許值 2%${r}）`);
       });
     });
-    factor('y4', 'A3-25 照野因子', PH, FS, 's0', 's', 'sf'); factor('y5', 'A3-26 電子錐因子', EL, CONE, 'k0', 'k', 'kf');
+    factor('y4', 'A3-25 照野因子', PH, FS, 's0', 's', 'sf');
+    const line = again.length === 1 && again[0][0] === '6X' ? [again[0][1]] : again.map(([e, t]) => `${e}  ${t}`);   // 只有 6X 就跟原表單一樣不寫能量
+    if (by90.length) line.push('30*30 因假體尺寸不足、散射不完整，以 SAD 90 cm 量測判定'); ['rt', 'rt2', 'rt3'].forEach((k, i) => { o[k] = line[i] || ''; });
+    factor('y5', 'A3-26 電子錐因子', EL, CONE, 'k0', 'k', 'kf');
 
     /* A3-27：光子看比值，電子看 R80 深度 */
     PH.forEach(e => {
@@ -164,8 +170,9 @@
       if (ok(d) && Math.abs(rnd(d, 2)) > 1) no('y9', `rd.${f}.${i}`, `A3-32 ${f}*${f} X${i + 1} 兩次相差 ${trim(d)} mm（容許值 1 mm）`);
     }); });
 
-    const n = need(rep), r = L2.judge(SEC, n, fail, s => s === 'y0' && (tip.meter || tip.chamber));
-    const auto = L2.words('本次年度QA項目均在容許值內。', r, fails, L2.changes(ctx.own || ctx.base, rep.id, BASE), Tune.text(rep, o));
+    const n = need(rep); ask90.forEach(e => { ['a', 'b'].forEach(k => { if (!(num(rep.rt[e][k]) > 0)) n.y4.push(`rt.${e}.${k}`); }); n.y4.all += 2; });
+    const r = L2.judge(SEC, n, fail, s => s === 'y0' && (tip.meter || tip.chamber));
+    const auto = L2.words(ask90.length ? `A3-25 照野因子 ${ask90.map(e => `${e} 30*30 誤差 ${o[`se.${e}.30`]}%`).join('、')}，待補量 SAD 90 cm 判定。` : '本次年度QA項目均在容許值內。', r, fails, L2.changes(ctx.own || ctx.base, rep.id, BASE), Tune.text(rep, o));
     return { o, bad, tip, st: r.st, need: n, left: r.left, total: r.total, fails, info, auto, note: rep.note === null || rep.note === undefined ? auto : rep.note };
   }
 

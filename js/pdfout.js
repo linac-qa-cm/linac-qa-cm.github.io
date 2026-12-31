@@ -102,7 +102,7 @@
   }
 
   /* ================= 月報：照現行表單的座標畫，字、線、底色都不變，只填數字 ================= */
-  const LEFT = new Set(['hosp', 'hosp2', 'dept', 'insp', 'rev', 'meter', 'pelec', 'chamber', 'ngas', 'T', 'P', 'ctp', 'date', 'flatdate', 'flatmore', 'note', 'ga', 'chsn', 'rt', 'rt2', 'formNo', 'formRev', 'chk.pass', 'chk.fail', 'stop.Y', 'stop.N', 'lock.Y', 'lock.N']);
+  const LEFT = new Set(['hosp', 'hosp2', 'dept', 'insp', 'rev', 'meter', 'pelec', 'chamber', 'ngas', 'T', 'P', 'ctp', 'date', 'flatdate', 'flatmore', 'note', 'ga', 'chsn', 'rt', 'rt2', 'rt3', 'formNo', 'formRev', 'chk.pass', 'chk.fail', 'stop.Y', 'stop.N', 'lock.Y', 'lock.N']);
   class Form {
     constructor(P, doc, f, mw) { Object.assign(this, { P, doc, f, mw }); this.names = new Map(); }
     page(F) {
