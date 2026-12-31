@@ -763,23 +763,37 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
   }
 
   /* ================= Point dose ================= */
+  let pdTab = 'form', pd0 = '', pdOld = false, pdq = ''; const pdOpen = new Set();      // pd0：上次存檔（或剛開始）的樣子；pdOld：從名單打開的
+  const pdDirty = () => !!pd && JSON.stringify(pd) !== pd0;
+  const pdLoose = () => pdDirty() && (!!pd.id || !bare(pd.no) || pd.beams.some(b => !bare(b.tps) || b.r.some(x => !bare(x))));    // 有填東西還沒存
+  const pdAll = () => Object.values(Store.d.pdose);
   function pdHtml() {
     const M = PD.MACH[pd.m], F = 'pd';
     const seg = (f, a) => `<span class="yn">${a.map(([v, t]) => `<label><input type="radio" name="pd-${f}" id="pd-${f}-${v}" data-f="${f}" value="${v}">${t}</label>`).join('')}</span>`;
     const tx = (f, t, x = '') => `<label class="fd">${t}<input data-f="${f}" id="pd-${f}" autocomplete="off" placeholder=" " ${x}></label>`;
     const fb = (k, t, doc = 'L1') => `<span>${t} ${bt(`${k}_${pd.e}`, doc)}</span>`;
     const c = (h, x) => x.replace('<td>', `<td data-h="${h}">`);
-    return `<div class="top">${seg('m', [['L1', 'L1 Edge'], ['L2', 'L2 Synergy']])}${seg('e', M.e.map(e => [e, e]))}<span class="grow"></span><button class="btn" id="pdnext" type="button">量下一個</button><button class="btn main" data-pdf="pd" type="button">產生 PDF</button></div>
+    return `<div class="top">${seg('m', [['L1', 'L1 Edge'], ['L2', 'L2 Synergy']])}${seg('e', M.e.map(e => [e, e]))}<span class="grow"></span>
+      <span class="saves pdsv"><span id="stat" class="pdst" role="status"></span><button class="btn" id="pdnew" type="button">新的病人</button><button class="btn" id="pdagain" type="button">同一點再打一次</button><button class="btn main" id="pdnext" type="button">量下一個點</button><button class="btn main" id="pdsave" type="button">存檔</button></span></div>
+    <p class="warn" id="pdwarn" hidden></p>
     <section class="pan res" role="status"><span class="lab">合計誤差</span><b id="pderr"></b><span id="pdres"></span><span>實測 <output data-sum="dose"></output> cGy</span><span>TPS <output data-sum="tps"></output> cGy</span><label>容許值 ±<input class="box" data-f="tol" id="pd-tol" data-n inputmode="decimal" aria-label="容許值">%</label></section>
     <section class="pan"><h2><b>讀數</b><small>可以量整個計畫，也可以一條射束填一列</small><button class="btn sm" id="addbeam" type="button">加一條射束</button></h2>
       <table class="stack"><colgroup><col style="width:130px"><col style="width:100px"></colgroup><thead><tr><th>射束</th><th>TPS <i>cGy</i></th><th>R1 <i>nC</i></th><th>R2 <i>nC</i></th><th>R3 <i>nC</i></th><th>平均 <i>nC</i></th><th>實測 <i>cGy</i></th><th>誤差 <i>%</i></th><th style="width:48px"></th></tr></thead><tbody>
       ${pd.beams.map((b, i) => `<tr><td class="nm"><input class="txt" data-f="beams.${i}.n" id="pd-beam${i}-n" autocomplete="off" aria-label="第 ${i + 1} 條射束名稱"></td>${c('TPS cGy', inp(F, `beams.${i}.tps`, `第 ${i + 1} 條 TPS 劑量`))}${[0, 1, 2].map(k => c(`R${k + 1} nC`, inp(F, `beams.${i}.r.${k}`, `第 ${i + 1} 條讀數 ${k + 1}`))).join('')}<td data-h="平均"><output data-bm="${i}.avg"></output></td><td data-h="實測 cGy"><output data-bm="${i}.dose"></output></td><td data-h="誤差 %"><output data-bm="${i}.err"></output></td><td class="rm">${pd.beams.length > 1 ? `<button class="del" type="button" data-delbeam="${i}">刪除</button>` : ''}</td></tr>`).join('')}</tbody></table></section>
-    <div class="cols c2"><section class="pan"><h2><b>病人與計畫</b><small>只留在這個畫面和 PDF，不會存檔</small></h2><div class="flds">${tx('pid', '病歷號')}${tx('pname', '姓名')}${tx('plan', '計畫名稱')}${tx('date', '量測日期', 'type="date"')}${tx('phantom', '假體')}${tx('point', '量測點')}${tx('by', '量測人員', 'list="p-insp"')}<label class="fd">覆核人員<select data-f="rev" id="pd-rev"></select></label><label class="fd all">備註<input data-f="memo" id="pd-memo" autocomplete="off" placeholder=" "></label></div></section>
+    <div class="cols c2"><section class="pan"><h2><b>病人與計畫</b><small>計畫名稱和備註請不要打姓名</small><button class="btn sm" id="pddel" type="button">刪除這筆</button></h2><div class="flds pdf3">
+      <div class="fd"><span class="pdno"><label for="pd-no">病歷號</label><button class="lk" id="pdsee" type="button"></button></span><input data-f="no" id="pd-no" autocomplete="off" placeholder=" "></div>${tx('plan', '計畫名稱')}${tx('date', '量測日期', 'type="date"')}
+      <div class="fd all"><label for="pd-site">部位</label><span class="pdsite">${seg('site', PD.SITES.map(x => [x, x]))}<input data-f="site" id="pd-site" autocomplete="off" placeholder="其他部位自己打"></span></div>
+      ${tx('point', '量測點')}${tx('phantom', '假體')}${tx('by', '量測人員', 'list="p-insp"')}<label class="fd">覆核人員<select data-f="rev" id="pd-rev"></select></label><label class="fd pdmemo">備註<input data-f="memo" id="pd-memo" autocomplete="off" placeholder=" "></label></div></section>
     <section class="pan"><h2><b>儀器與修正</b><small>${M.proto}</small></h2>${kit(F)}
       <div class="facts">${pd.m === 'L1' ? `${fb('dd', '%dd(10)x')}<span>k<sub>Q</sub> <output data-o="kq"></output></span>${fb('pion', 'P<sub>ion</sub>')}${fb('ppol', 'P<sub>pol</sub>')}<span>CF <output data-o="cf"></output></span>${fb('sw', '固態水修正')}<label><input type="checkbox" id="pd-sw"> 除以固態水修正</label>` : `<span>${NG} <output data-o="fac"></output></span>${fb('c', 'C<sub>λ</sub>', 'L2')}`}<span>1 nC = <output data-o="k"></output> cGy</span></div>
       <p class="how">${pd.m === 'L1' ? `實測 = 讀數 × C<sub>tp</sub> × ${PEL} × CF ÷ 固態水修正。TPS 在假體 CT 上算的，請取消「除以固態水修正」。` : `實測 = 讀數 × C<sub>tp</sub> × ${PEL} × ${NG} × C<sub>λ</sub>。`}</p></section></div>`;
   }
-  function drawPd() { const v = $('#v-pointdose'); v.dataset.form = 'pd'; v.innerHTML = pdHtml(); load(v, pd); const c = $('#pd-sw'); if (c) c.checked = pd.sw === 'Y'; paintPd(); }
+  function drawPd() {
+    const v = $('#v-pointdose'), n = PD.people(pdAll()).length, tb = (k, t, x = '') => `<button type="button" role="tab" data-pdtab="${k}" aria-selected="${pdTab === k}">${t}${x}</button>`;
+    v.dataset.form = 'pd'; v.innerHTML = `<div class="pdt" role="tablist" aria-label="分頁">${tb('form', '量測')}${tb('list', '測過的名單', `<span id="pdn">${n || ''}</span>`)}</div>${pdTab === 'form' ? pdHtml() : pdListHtml()}`;
+    if (pdTab === 'list') return paintList();
+    load(v, pd); const c = $('#pd-sw'); if (c) c.checked = pd.sw === 'Y'; paintPd();
+  }
   function paintPd() {
     pv = PD.run(pd, { cals: cals(), L1: Store.d.base.L1, L2: Store.d.base.L2 });
     const v = $('#v-pointdose'); paint(v, pd, pv, {}); marks(v, pd);
@@ -787,14 +801,61 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
     $$('[data-sum]', v).forEach(x => { x.textContent = pv.o.sum[x.dataset.sum] || '—'; });
     $('#pderr').textContent = pv.o.sum.err ? pv.o.sum.err + '%' : '—';
     const r = $('#pdres'); r.textContent = { pass: '合格', fail: '不合格' }[pv.res] || ''; r.className = pv.res;
-    Store.ls.set('pd', { m: pd.m, e: pd.e, phantom: pd.phantom, point: pd.point, tol: pd.tol, sw: pd.sw, by: pd.by });   // 只記常用設定，不含病人資料
+    Store.ls.set('pd', { m: pd.m, e: pd.e, phantom: pd.phantom, tol: pd.tol, sw: pd.sw, by: pd.by });   // 只記常用設定，不含病人資料
+    paintSaved();
   }
-  function newPd(keep) {
-    const d = PD.blank(today()), s = Store.ls.get('pd') || {};
-    Object.keys(s).forEach(k => { if (typeof s[k] === 'string' && k in d) d[k] = s[k]; });
+  function paintSaved() {                      // 存檔狀態、測過幾次、按鈕
+    const old = !!pd.id, d = pdDirty(), saved = old && !d, k = PD.same(pd.no), l = k ? pdAll().filter(x => x.id !== pd.id && PD.same(x.no) === k) : [];
+    $('#pdsee').textContent = l.length ? `測過 ${l.length} 次` : '';
+    const me = saved && PD.people(pdAll()).flatMap(p => p.rows).find(y => y.d.id === pd.id), s = $('.pdst'); s.textContent = saved ? `已存檔${me && me.of > 1 ? `，第 ${me.turn} 次` : ''}` : pdLoose() ? '還沒存檔' : ''; s.classList.toggle('fin', saved); s.classList.toggle('dr', !saved);
+    $('#pdsave').hidden = saved; ['#pdagain', '#pdnext'].forEach(q => { $(q).hidden = !saved; }); $('#pddel').hidden = !old;
+    const w = saved && pd.r && (pd.r.err !== pv.o.sum.err || pd.r.res !== pv.res); $('#pdwarn').hidden = !w;
+    if (w) $('#pdwarn').textContent = `存檔時是 ${pd.r.err ? pd.r.err + '%' : '還沒算完'}，後來校正、基準值或係數有改，現在算出來是 ${pv.o.sum.err ? pv.o.sum.err + '%' : '算不出來'}。名單留的是存檔時的結果。`;
+  }
+  // how：next 量下一個點、again 同一點再打一次、new 換病人；沒給就是全新的一筆
+  function newPd(how) {
+    const d = PD.blank(today()), s = Store.ls.get('pd') || {}, o = pd;
+    ['m', 'e', 'phantom', 'tol', 'sw', 'by'].forEach(k => { if (typeof s[k] === 'string') d[k] = s[k]; });
     if (!PD.MACH[d.m] || !PD.MACH[d.m].e.includes(d.e)) { d.m = 'L1'; d.e = '6X'; }
-    if (keep) ['m', 'e', 'date', 'meter', 'chamber', 'T', 'P', 'Pu', 'rev'].forEach(k => { d[k] = pd[k]; });
-    pd = d;
+    if (how && o) {
+      ['m', 'e', 'meter', 'chamber', 'Pu', 'rev'].forEach(k => { d[k] = o[k]; });
+      if (!pdOld || o.date === d.date) ['date', 'T', 'P'].forEach(k => { d[k] = o[k]; });       // 打開以前的紀錄再打，就用今天的日期，溫度氣壓重填
+      if (how !== 'new') { ['no', 'site', 'plan', 'phantom', 'tol', 'sw', 'by'].forEach(k => { d[k] = o[k]; }); d.point = how === 'again' ? o.point : PD.nextPoint(o.point); d.beams = o.beams.map(b => ({ ...PD.beam(b.n), tps: how === 'again' ? b.tps : '' })); }
+    }
+    pd = d; pdOld = false; pd0 = JSON.stringify(pd);
+  }
+  function savePd() {
+    const lack = bare(pd.no) ? ['病歷號', '#pd-no'] : !pd.date ? ['量測日期', '#pd-date'] : null;
+    if (lack) { $('.pdst').textContent = `先填${lack[0]}`; $(lack[1]).focus(); return; }
+    const cur = pd.id && Store.d.pdose[pd.id], go = () => {
+      ['no', 'site', 'plan', 'point', 'memo'].forEach(k => { pd[k] = String(pd[k] ?? '').trim(); }); pd.no = pd.no.normalize('NFKC');
+      const now = Date.now(); if (!pd.id) { pd.id = 'P' + now.toString(36) + Math.random().toString(36).slice(2, 7); pd.born = now; }
+      pd.at = now; pd.r = { dose: pv.o.sum.dose, tps: pv.o.sum.tps, err: pv.o.sum.err, res: pv.res }; pd0 = JSON.stringify(pd); Store.put('pdose', pd.id, pd);
+      load($('#v-pointdose'), pd); paintPd(); $('#pdn').textContent = PD.people(pdAll()).length;
+    };
+    if (cur && (cur.at || 0) > (pd.at || 0)) return ask(`<h2>這筆在別台電腦改過</h2><p>照樣存的話，會蓋掉那邊改的內容。</p>${acts('照樣存')}`, go);
+    go();
+  }
+  const pdAsk = fn => (pdLoose() ? ask(`<h2>這筆還沒存檔</h2><p>繼續的話，剛剛填的會不見。</p>${acts('不存，繼續', '回去存檔')}`, () => { setTimeout(fn); }) : fn());
+  function openPd(k) {
+    const x = Store.d.pdose[k]; if (!x) return; if (pd && pd.id === k && pdDirty()) { pdTab = 'form'; drawPd(); return; }      // 正在改的就是這筆
+    pdAsk(() => { pd = { ...PD.blank(x.date), ...JSON.parse(JSON.stringify(x)) }; pd0 = JSON.stringify(pd); pdOld = true; pdTab = 'form'; drawPd(); scrollTo(0, 0); });
+  }
+  function pdIn() {                            // 雲端送來新的名單：正在打字的那一筆不動
+    if (pd && pd.id && !pdDirty()) { const s = Store.d.pdose[pd.id]; if (!s) { pdOld = true; newPd('new'); if (tab === 'pointdose') drawPd(); } else if ((s.at || 0) > (pd.at || 0)) { pd = { ...PD.blank(s.date), ...JSON.parse(JSON.stringify(s)) }; pd0 = JSON.stringify(pd); if (tab === 'pointdose' && pdTab === 'form') drawPd(); } }
+    if (tab !== 'pointdose' || !$('#pdn')) return; $('#pdn').textContent = PD.people(pdAll()).length || ''; if (pdTab === 'list') paintList(); else paintSaved();
+  }
+
+  /* ---------- 測過的名單 ---------- */
+  const pdListHtml = () => `<section class="pan"><h2><b>測過的名單</b><small id="pdsum"></small></h2><input id="pdq" class="pdq" type="search" autocomplete="off" placeholder="打病歷號找" aria-label="用病歷號找" value="${esc(pdq)}"><div id="pdl"></div></section>`;
+  function paintList() {
+    const A = PD.people(pdAll()), q = PD.same(pdq), L = q ? A.filter(p => p.k.includes(q)) : A, md = d => ymd(d).slice(5).replace(/^0/, '').replace('.0', '.').replace('.', '/'), yr = p => p.last.date.slice(0, 4);
+    const word = { pass: '合格', fail: '超出' }, row = (y, Y) => { const r = y.d.r || {}; return `<li><button type="button" data-pdo="${esc(y.d.id)}"><span>${y.d.date.slice(0, 4) === Y ? '' : esc(y.d.date.slice(0, 4)) + '/<wbr>'}${esc(md(y.d.date))}</span><b>${esc(y.d.point || '沒寫點')}${y.of > 1 ? `<i>第 ${y.turn} 次</i>` : ''}</b><span>${y.d.m} ${esc(y.d.e)}</span><span class="n">${r.err ? esc(r.err) + '%' : ''}</span><span class="${r.res || ''}">${word[r.res] || '還沒算完'}</span>${y.d.memo ? `<small>${esc(y.d.memo)}</small>` : ''}</button></li>`; };
+    const sum = p => [p.fail ? `<span class="fail">${p.fail} 筆超出</span>` : '', p.wait ? `<span>${p.wait} 筆還沒算完</span>` : '', !p.fail && !p.wait ? '<span class="pass">都合格</span>' : ''].join('');
+    const one = p => `<details class="yr pp" data-pp="${esc(p.k)}"${pdOpen.has(p.k) || (q && L.length === 1) ? ' open' : ''}><summary><b>${esc(p.no)}</b><small>共 ${p.rows.length} 筆</small><small>最近 ${esc(md(p.last.date))}</small>${sum(p)}</summary>${p.parts.map(t => `<h3>${esc(t.site || '沒寫部位')}${t.plan ? `<small>計畫 ${esc(t.plan)}</small>` : ''}</h3><ul class="pdr">${t.rows.map(y => row(y, yr(p))).join('')}</ul>`).join('')}</details>`;
+    const Y = [...new Set(L.map(yr))];
+    $('#pdsum').textContent = A.length ? `${A.length} 人，${pdAll().length} 筆` : ''; $('#pdn').textContent = A.length || '';
+    $('#pdl').innerHTML = !A.length ? '<p class="tip">還沒有存過。</p>' : !L.length ? '<p class="tip">沒有測過這個病歷號。</p>' : q ? L.map(one).join('') : Y.map((y, i) => `<details class="yr"${i ? '' : ' open'}><summary><b>${esc(y)} 年</b><small>${L.filter(p => yr(p) === y).length} 人</small></summary><div class="ppl">${L.filter(p => yr(p) === y).map(one).join('')}</div></details>`).join('');
   }
 
   /* ================= 校正與設定 ================= */
@@ -826,6 +887,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
     ['機器修好後', '開<b>檢測</b>，只測有勾的項目。要換基準在「比較與基準」勾，按「完成存檔」才會換。檢測不出 PDF。'],
     ['只調機', '基準沒換也要記：在當次報告的<b>這次有調機</b>選「有」，「歷次」會標出來。'],
     ['存檔', '數字會自動存，做完按<b>完成存檔</b>。L1、L2 的 PDF 要按<b>下載 PDF</b> 才會存上雲端。'],
+    ['Point dose', '填病歷號、部位、計畫和量測點，按<b>存檔</b>。「測過的名單」可以用病歷號找，點進去能再改。'],
     ['改舊資料', '打開<b>原本那份</b>改，再完成存檔、下載 PDF，新的會蓋掉舊的。不要另外開新的。']];
   function showHelp() { ask(`<h2>使用說明</h2><dl class="help">${HELP.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><div class="row"><button class="btn main" type="button" data-no>知道了</button></div>`, () => {}); }
 
@@ -897,11 +959,6 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
     if (k === 'mo') {
       if (fx) return; saveNow(); if (rep.draft) return finish(() => make(k)); const { go, l } = lacks();
       if (l.length || go.length) return ask(`<h2>還有這些沒完成</h2><ul>${go.join('')}${l.map(t => `<li>${esc(t)}</li>`).join('')}</ul>${acts('照樣產生', '回去填')}`, () => { setTimeout(() => make(k)); });
-    } else {
-      const l = [];
-      if (!pd.pid) l.push('病歷號'); if (!pd.pname) l.push('姓名'); if (!pd.plan) l.push('計畫名稱');
-      if (!pv.res) l.push('讀數或 TPS 劑量還不能算出結果');
-      if (l.length) return ask(`<h2>還有這些沒填</h2><ul>${l.map(t => `<li>${esc(t)}</li>`).join('')}</ul>${acts('照樣產生', '回去填')}`, () => { setTimeout(() => make(k)); });
     }
     return make(k);
   }
@@ -919,7 +976,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
         lfPages().forEach(p => at.push({ bytes: A.files[p.fi].bytes, pages: [p.i] }));
         others().forEach(f => at.push({ bytes: f.bytes, pages: Array.from({ length: f.pages[0].n }, (_, i) => i) }));
         r = await PdfOut.monthly(rep, vm, org(), en, group(at)); name = `${rep.date.slice(2).replace(/-/g, '')}_${isY(mk) ? mac() + '_annual' : mk + '_monthly'}.pdf`;
-      } else { r = await PdfOut.point(Object.keys(pd.same || {}).length ? { ...pd, memo: [pd.memo, '讀數穩定，重複讀數沿用前一次數值。'].filter(Boolean).join(' ') } : pd, pv, org(), en); name = `PointDose_${pd.m}_${pd.date.replace(/-/g, '')}${pd.plan ? '_' + pd.plan.replace(/[^\w\u4e00-\u9fff-]+/g, '_') : ''}.pdf`; }
+      }
       made = { k, name, bytes: r.bytes }; await preview(r);
       if (r.lost.length) alertBox('有字印不出來', `字型裡沒有這些字：${r.lost.join('、')}，PDF 上會印成〓。`);
     } catch (e) { console.error(e); alertBox('PDF 沒有產生', '請確認網路有連線，再按一次。填好的資料都還在。'); }
@@ -991,7 +1048,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
     });
   }
   function drawHome() {
-    const now = today(), R = every(), P = pd && (pd.pid || pd.beams.some(b => b.r.some(x => !bare(x)))), Y = plans(), hot = Y.filter(y => y.hot);
+    const now = today(), R = every(), P = pdLoose(), Y = plans(), hot = Y.filter(y => y.hot);
     const card = m => { const o = R.filter(r => r.m === m && r.date.slice(0, 7) === now.slice(0, 7))[0], s = o && state(o);
       return `<button type="button" class="card" data-go="${m}" data-id="${o ? esc(o.id) : ''}"><b>${nameOf(m)}</b><span class="${s ? s.cls : ''}">${s ? s.t : '這個月還沒做'}</span><i class="pbar"><i style="width:${s ? s.pct : 0}%"></i></i><small>${o ? esc(ymd(o.date)) : ''}</small><em>${o ? (s.pct === 100 ? '打開' : '繼續填') : '開始'}</em></button>`; };
     const yr = y => `<li><b>${YR[y.m]}</b><span class="ls">${y.last ? `上次 ${ymd(y.last.date)}` : '沒有紀錄'}</span><label>預計 <input type="month" data-plan="${y.m}" value="${y.due}" aria-label="${YR[y.m]} 預計月份"></label><span class="gp${y.hot ? ' hot' : ''}">${y.open ? y.ot : y.t}</span><button class="btn sm" type="button" data-go="${y.m}" data-id="${y.open ? esc(y.open.id) : 'new'}">${y.open ? '繼續填' : '開始'}</button></li>`;
@@ -999,7 +1056,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
     $('#v-home').innerHTML = `<div class="row mon"><h2>${now.slice(0, 4)} 年 ${+now.slice(5, 7)} 月</h2><button class="btn sm" id="help" type="button">使用說明</button></div>${hot.length ? `<p class="warn due">${hot.map(y => `<b>${YR[y.m]}</b> 預計 ${ymT(y.due)}，${y.t}`).join('　')}</p>` : ''}
       ${R.filter(lack2D).map(y => `<p class="warn due nx"><span><b>${YR[y.m]}</b> ${esc(ymd(y.date))} 做完了，還差 2D array</span><button class="btn sm" type="button" data-next="${esc(y.id)}">填當天的月報</button></p>`).join('')}<div class="cards">${['L1', 'L2', 'CTM', 'BM'].map(card).join('')}</div>
       <section class="pan"><h2><b>年度品保</b><small>預計月份可以改，前兩個月開始會在最上面提醒</small><button class="btn sm" id="ics" type="button">加到行事曆</button></h2><ul class="yrs">${Y.map(yr).join('')}</ul></section>
-      <div class="links"><button type="button" data-go="PD"><b>Point dose</b><span>${P ? '有一筆還沒清空' : '算完直接出 PDF，不存病人資料'}</span></button><button type="button" data-go="DOSE"><b>劑量依據</b><span>L1 TG-51、L2 TG-21 的係數怎麼來</span></button>${['L1R', 'L2R'].map(m => { const o = R.find(r => r.m === m && r.draft); return `<button type="button" data-go="${m}" data-id="${o ? esc(o.id) : 'new'}"><b>${NAME[m]}</b><span>${o ? `${ymd(o.date)} 有一份暫存，繼續填` : '機器修好後的檢測，可以重做基準'}</span></button>`; }).join('')}</div>
+      <div class="links"><button type="button" data-go="PD"><b>Point dose</b><span>${P ? '有一筆還沒存檔' : '存每次的結果，用病歷號查'}</span></button><button type="button" data-go="DOSE"><b>劑量依據</b><span>L1 TG-51、L2 TG-21 的係數怎麼來</span></button>${['L1R', 'L2R'].map(m => { const o = R.find(r => r.m === m && r.draft); return `<button type="button" data-go="${m}" data-id="${o ? esc(o.id) : 'new'}"><b>${NAME[m]}</b><span>${o ? `${ymd(o.date)} 有一份暫存，繼續填` : '機器修好後的檢測，可以重做基準'}</span></button>`; }).join('')}</div>
       <section class="pan"><h2><b>所有報告</b><button class="btn sm" id="put" type="button">放入做好的 PDF</button><button class="btn sm" id="xls" type="button"${R.length ? '' : ' disabled'}>匯出 Excel</button></h2><input id="putf" type="file" accept="application/pdf,.pdf" multiple hidden>
       <div class="chips" role="group" aria-label="篩選">${[['', '全部'], ['L1', 'L1'], ['L2', 'L2'], ['CT', 'CT'], ['Brachy', 'Brachy']].map(([k, t]) => `<button type="button" data-flt="${k}" aria-pressed="${k === flt}">${t}</button>`).join('')}</div>
       ${L.length ? [...new Set(L.map(r => (r.date || '').slice(0, 4)))].map((y, i) => `<details class="yr"${i ? '' : ' open'}><summary><b>${y ? y + ' 年' : '沒有日期'}</b><small>${L.filter(r => (r.date || '').slice(0, 4) === y).length} 份</small></summary><ul class="reps">${L.filter(r => (r.date || '').slice(0, 4) === y).map(li).join('')}</ul></details>`).join('') : '<p>還沒有報告。</p>'}</section>`;
@@ -1143,6 +1200,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
   document.addEventListener('input', e => {
     const x = e.target, f = x.dataset.f, h = x.closest('[data-form]');
     if (x.id === 'note') { rep.note = x.value; touch(); return; }
+    if (x.id === 'pdq') { pdq = x.value; paintList(); return; }
     if (x.dataset.org) { const o = { ...org() }, k = x.dataset.org; o[k] = /^(insps|revs)$/.test(k) ? x.value.split(/[、,，\s]+/).filter(Boolean) : x.value.trim(); clearTimeout(orgTimer); orgTimer = setTimeout(() => Store.put('conf', 'org', o), 700); Store.d.conf.org = o; return; }
     if (!f || !h) return;
     if (h.dataset.form !== 'pd') {
@@ -1151,7 +1209,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
     } else {
       if (x.type !== 'radio' || x.checked) { set(pd, f, x.value); third(pd, f, h); }
       if (f === 'm') { if (!PD.MACH[pd.m].e.includes(pd.e)) pd.e = '6X'; }
-      if (f === 'm' || f === 'e') { drawPd(); $(`#pd-${f}-${x.value}`).focus(); } else paintPd();
+      if (f === 'm' || f === 'e') { drawPd(); $(`#pd-${f}-${x.value}`).focus(); } else { if (f === 'site') load(h, pd); paintPd(); }
     }
   });
   document.addEventListener('change', e => {
@@ -1197,7 +1255,13 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
     else if (x.id === 'rdel') ask(`<h2>刪除 ${esc(ymd(rep.date))} 這份報告？</h2><p>刪除後不能復原。${Repair.mine(Store.d.base[mk], rep.id).length ? '這份設的新基準也會一起取消，恢復原本的基準。' : ''}</p>${acts('刪除')}`, () => { clearTimeout(timer); changed = false; const id = rep.id; if (Repair.mine(Store.d.base[mk], id).length) Store.put('base', mk, Repair.write(Store.d.base[mk], rep, [])); Store.files.del(id); Store.del('reports', id); first(); });
     else if (x.id === 'autonote') { rep.note = null; touch(); }
     else if (x.id === 'addbeam') { if (pd.beams.length === 1 && pd.beams[0].n === '整個計畫') pd.beams[0].n = 'Arc 1'; pd.beams.push(PD.beam('Arc ' + (pd.beams.length + 1))); drawPd(); $(`#pd-beams-${pd.beams.length - 1}-tps`).focus(); }
-    else if (x.id === 'pdnext') ask(`<h2>清空病人與讀數？</h2><p>儀器、溫度氣壓和假體會留著。</p>${acts('清空')}`, () => { newPd(true); drawPd(); $('#pd-pid').focus(); });
+    else if (q.pdtab) { pdTab = q.pdtab; drawPd(); $(`[data-pdtab="${pdTab}"]`).focus(); }
+    else if (x.id === 'pdsave') savePd();
+    else if (x.id === 'pdnew') pdAsk(() => { newPd('new'); drawPd(); $('#pd-no').focus(); });
+    else if (x.id === 'pdnext' || x.id === 'pdagain') { newPd(x.id === 'pdnext' ? 'next' : 'again'); drawPd(); $(x.id === 'pdnext' ? '#pd-beams-0-tps' : '#pd-beams-0-r-0').focus(); }
+    else if (x.id === 'pdsee') { pdq = pd.no.trim(); pdTab = 'list'; drawPd(); }
+    else if (q.pdo) openPd(q.pdo);
+    else if (x.id === 'pddel') ask(`<h2>刪除這筆？</h2><p>${esc(ymd(pd.date))}，病歷號 ${esc(pd.no)}，${esc(pd.point || '沒寫點')}。刪除後名單就看不到了。</p>${acts('刪除')}`, () => { Store.del('pdose', pd.id); newPd('new'); drawPd(); });
     else if ('kit' in q) { x.closest('.shut').classList.remove('shut'); $(`#${mk.toLowerCase()}-T`).focus(); }
     else if (q.go) goTo(q.go, q.id);
     else if ('flt' in q) { flt = q.flt; drawHome(); $(`[data-flt="${flt}"]`).focus(); }
@@ -1239,6 +1303,8 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
   ['dragover', 'drop'].forEach(k => window.addEventListener(k, e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); if (mon()) panel(true); drop.classList.toggle('over', k === 'dragover' && mon()); if (k === 'drop' && mon()) take([...e.dataTransfer.files]); if (k === 'drop' && tab === 'home') putPdf([...e.dataTransfer.files]); } }));
   window.addEventListener('dragleave', e => { if (!e.relatedTarget) drop.classList.remove('over'); });
   window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+  window.addEventListener('beforeunload', e => { if (pdLoose()) e.preventDefault(); });      // Point dose 還沒存就關掉，瀏覽器會先問
+  document.addEventListener('toggle', e => { const k = e.target.dataset && e.target.dataset.pp; if (k !== undefined) { if (e.target.open) pdOpen.add(k); else pdOpen.delete(k); } }, true);
   window.addEventListener('pagehide', () => { if (rep) saveNow(); });
   $('#pv').addEventListener('close', () => { seen++; });
 
@@ -1254,6 +1320,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
     show(location.hash.slice(1));
     const back = () => rep && h.rid && Store.d.reports[h.rid] && Store.d.reports[h.rid].m === rk; let picked = !!back(); if (picked) openRep(h.rid);
     Store.start(c => {
+      if (c === 'pdose') { pdIn(); if (tab === 'home') drawHome(); return; }
       if (!rep) { if (tab !== 'calibration' || !(document.activeElement && document.activeElement.dataset.org)) refresh(); return; }
       if (c === 'reports') {
         const s = Store.d.reports[rep.id];

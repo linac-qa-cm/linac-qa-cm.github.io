@@ -1,4 +1,4 @@
-/* Point dose：L1 用 TG-51，L2 用 TG-21。病人資料只留在畫面和 PDF，這裡不存檔。 */
+/* Point dose：L1 用 TG-51，L2 用 TG-21。這裡只管計算和名單怎麼排；不存姓名，只用病歷號（no）分人。 */
 (function (root) {
   'use strict';
   const C = root.Calc || require('./calc.js');
@@ -19,7 +19,7 @@
 
   const beam = n => ({ n: n || '', tps: '', r: ['', '', ''] });
   const blank = date => ({
-    m: 'L1', e: '6X', date, pid: '', pname: '', plan: '', phantom: '', point: '', meter: '', chamber: '',
+    m: 'L1', e: '6X', date, no: '', site: '', plan: '', phantom: '', point: '點 1', meter: '', chamber: '',
     T: '', P: '', Pu: 'mmHg', sw: 'Y', tol: '3', beams: [beam('整個計畫')], by: '', rev: '', memo: ''
   });
 
@@ -64,7 +64,22 @@
     return { o, tip, res, meter: me, chamber: ck, k };
   }
 
-  const api = { MACH, BASE, blank, beam, run };
+  /* ---------- 名單：一個病歷號一個人，下面照部位和計畫分 ---------- */
+  const SITES = ['腦', '頭頸', '肺', '乳房', '肝', '骨盆'];
+  const same = s => String(s ?? '').normalize('NFKC').replace(/\s+/g, '').toLowerCase();     // 全形、空格、大小寫不同也算同一個
+  const by = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.born || 0) - (b.born || 0));
+  function people(list) {
+    const P = new Map();
+    list.slice().sort(by).forEach(x => {
+      const k = same(x.no); if (!P.has(k)) P.set(k, { k, no: x.no, rows: [], parts: [] }); const p = P.get(k);
+      const g = same(x.site) + '|' + same(x.plan); let t = p.parts.find(y => y.g === g); if (!t) p.parts.push(t = { g, site: x.site, plan: x.plan, rows: [] });
+      const n = t.rows.filter(y => same(y.d.point) === same(x.point)), y = { d: x, turn: n.length + 1, of: 0 }; [...n, y].forEach(z => { z.of = n.length + 1; }); t.rows.push(y); p.rows.push(y);
+    });
+    return [...P.values()].map(p => ({ ...p, last: p.rows[p.rows.length - 1].d, fail: p.rows.filter(y => (y.d.r || {}).res === 'fail').length, wait: p.rows.filter(y => !(y.d.r || {}).res).length })).sort((a, b) => by(b.last, a.last));
+  }
+  const nextPoint = s => { const m = String(s ?? '').normalize('NFKC').match(/^\s*點\s*(\d+)/); return m ? `點 ${+m[1] + 1}` : ''; };
+
+  const api = { MACH, BASE, SITES, blank, beam, run, same, people, nextPoint };
   root.PD = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

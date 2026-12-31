@@ -1,9 +1,9 @@
 /* 存檔：有雲端就存雲端，兩台筆電看到同一份；連不上就先存在這台電腦，連上後自動補傳。
-   Point dose 的病人資料不經過這裡。附件先存這台電腦，再傳到雲端。 */
+   Point dose 存在 pdose，只有病歷號，沒有姓名。附件先存這台電腦，再傳到雲端。 */
 (function (root) {
   'use strict';
-  const COL = ['reports', 'cal', 'base', 'conf'];
-  const d = { reports: {}, cal: {}, base: {}, conf: {} };
+  const COL = ['reports', 'cal', 'base', 'conf', 'pdose'];
+  const d = { reports: {}, cal: {}, base: {}, conf: {}, pdose: {} };
   const dirty = new Set(), busy = {}, seen = {};
   let db = null, mode = 'wait', onData = () => {}, onStatus = () => {};
   const copy = x => JSON.parse(JSON.stringify(x));
