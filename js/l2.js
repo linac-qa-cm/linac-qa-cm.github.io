@@ -1,7 +1,7 @@
 /* L2 月報：把輸入值算成要顯示、要印的文字，並判定每一項合不合格。畫面和 PDF 都用同一份結果。 */
 (function (root) {
   'use strict';
-  const C = root.Calc || require('./calc.js');
+  const C = root.Calc || require('./calc.js'), Tune = root.Tune || require('./tune.js');
   const { num, ok, rnd, fix, sgn, avg } = C;
 
   const E = ['6X', '10X', '6E', '9E', '12E'];
@@ -190,7 +190,7 @@
     });
 
     const n = need(rep), r = judge(SEC, n, fail, s => (s === 'a1' && (tip.meter || tip.chamber)) || (s === 'a6' && fail.a6x));
-    const auto = [words('測試結果皆符合標準。', r, fails, changes(ctx.base, rep.id, BASE, ctx.since, rep.date)), twice(rep, [['r', '輸出劑量', E], ['p15', 'A2-5', PH], ['d80', 'A2-6', EL]])].filter(Boolean).join('\n');
+    const auto = [words('測試結果皆符合標準。', r, fails, changes(ctx.base, rep.id, BASE, ctx.since, rep.date), Tune.text(rep, o)), twice(rep, [['r', '輸出劑量', E], ['p15', 'A2-5', PH], ['d80', 'A2-6', EL]])].filter(Boolean).join('\n');
     return { o, bad, tip, st: r.st, need: n, left: r.left, total: r.total, fails, info, auto, note: rep.note === null || rep.note === undefined ? auto : rep.note };
   }
 
@@ -202,9 +202,9 @@
     return { st, left, total: all.includes('fail') ? 'fail' : all.every(x => x === 'pass') ? 'pass' : '' };
   }
   // 分析及評估的自動文字
-  function words(good, r, fails, ch) {
-    const l = [];
-    if (!fails.length) l.push(good);           // 預設就寫符合標準，有超出才改寫超出的項目
+  function words(good, r, fails, ch, tune) {
+    const l = []; if (tune && fails.length) l.push(tune + '。');
+    if (!fails.length) l.push(Tune.join(tune, good));           // 預設就寫符合標準，有超出才改寫超出的項目
     else l.push(`${fails.join('；')}，超出容許值。${r.left === 0 ? '其餘項目符合標準。' : ''}`);
     if (ch.length) l.push(`基準值異動：${ch.join('；')}。`);
     return l.join('\n');

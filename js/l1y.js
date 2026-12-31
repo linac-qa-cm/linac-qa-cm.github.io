@@ -1,7 +1,7 @@
 /* L1 年度品保：把輸入值算成要顯示、要印的文字，並判定每一項合不合格。 */
 (function (root) {
   'use strict';
-  const C = root.Calc || require('./calc.js'), L2 = root.L2 || require('./l2.js');
+  const C = root.Calc || require('./calc.js'), L2 = root.L2 || require('./l2.js'), Tune = root.Tune || require('./tune.js');
   const { num, ok, rnd, fix, avg } = C;
 
   const PH = ['6X', '10X', '6FFF'], EL = ['6E', '9E'], E = [...PH, ...EL];
@@ -136,7 +136,7 @@
     if (ok(rv) && rv > 1) no('y9', 'rep', `A3-32 葉片位置再現性 ${less(rs)} mm（容許值 1 mm）`);
 
     const n = need(rep), r = L2.judge(SEC, n, fail, s => s === 'y0' && (tip.meter || tip.chamber));
-    const auto = L2.words('數值皆符合標準並建立基準值。', r, fails, L2.changes(ctx.own || ctx.base, rep.id, BASE));
+    const auto = L2.words('數值皆符合標準並建立基準值。', r, fails, L2.changes(ctx.own || ctx.base, rep.id, BASE), Tune.text(rep, o));
     return { o, bad, tip, st: r.st, need: n, left: r.left, total: r.total, fails, info, auto, note: rep.note === null || rep.note === undefined ? auto : rep.note };
   }
 
