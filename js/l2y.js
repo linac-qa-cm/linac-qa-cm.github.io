@@ -17,6 +17,7 @@
   // 基準值清單：鍵 → [名稱, 小數位（null 表示照填的印）]
   const BASE = {};
   PH.forEach(e => FS.forEach(f => { BASE[`sf_${e}_${f}`] = [`A3-25 ${e} ${f}*${f} 照野因子參考值`, null]; }));
+  PH.forEach(e => { BASE['s9_' + e] = [`A3-25 ${e} SAD 90 的 30*30 照野因子參考值`, null]; });
   EL.forEach(e => CONE.forEach(k => { BASE[`kf_${e}_${k}`] = [`A3-26 ${e} ${k}*${k} 電子錐因子參考值`, null]; }));
   PH.forEach(e => { BASE['q_' + e] = [`A3-27 ${e} 參考值`, null]; });
   EL.forEach(e => { BASE['rd_' + e] = [`A3-27 ${e} R80 參考值 (mm)`, 2]; });
@@ -101,11 +102,11 @@
     }); });
     o.cmax = cm.length ? fix(Math.max(...cm), 1) : ''; o.couch = fail.y3 ? '不合格' : full ? 'ok' : '';
 
-    /* A3-25 照野因子的 SAD 90 重測：30*30 假體不夠大、散射不完整，SAD 100 超出時改看這裡（跟同一個 Reference 比） */
+    /* A3-25 照野因子的 SAD 90 重測：30*30 假體不夠大、散射不完整，SAD 100 超出時改看這裡。SAD 90 有自己的 Reference（s9_），不跟 SAD 100 的比 */
     const again = [], e90 = {}, by90 = [], ask90 = [];
     PH.forEach(e => {
-      const a = num(rep.rt[e].a), b = num(rep.rt[e].b), q = b / a, er = (q - Bn(`sf_${e}_30`)) * 100; o['rtr.' + e] = fix(q, 3); o['rte.' + e] = fix(er, 2); e90[e] = ok(er) ? er : NaN;
-      if (ok(q)) again.push([e, `SAD 90cm 10*10, ${raw(rep.rt[e].a)}nC    30*30, ${raw(rep.rt[e].b)}nC, Ratio =${fix(q, 5)}, Error= ${fix(er, 3)}`]);
+      const a = num(rep.rt[e].a), b = num(rep.rt[e].b), q = b / a, er = (q - Bn('s9_' + e)) * 100; o['rtr.' + e] = fix(q, 3); o['rte.' + e] = fix(er, 2); e90[e] = ok(er) ? er : NaN;
+      if (ok(q)) again.push([e, `SAD 90cm 10*10, ${raw(rep.rt[e].a)}nC    30*30, ${raw(rep.rt[e].b)}nC, Ratio =${fix(q, 5)}, Reference= ${B('s9_' + e)}, Error= ${fix(er, 3)}`]);
     });
 
     /* A3-25 照野因子、A3-26 電子錐因子 */
@@ -123,7 +124,7 @@
     });
     factor('y4', 'A3-25 照野因子', PH, FS, 's0', 's', 'sf');
     const line = again.length === 1 && again[0][0] === '6X' ? [again[0][1]] : again.map(([e, t]) => `${e}  ${t}`);   // 只有 6X 就跟原表單一樣不寫能量
-    if (by90.length) line.push('30*30 因假體尺寸不足、散射不完整，以 SAD 90 cm 量測判定'); ['rt', 'rt2', 'rt3'].forEach((k, i) => { o[k] = line[i] || ''; });
+    if (by90.length) line.push('30*30 因假體尺寸不足，以 SAD 90 cm 量測，與相同假體之 Pinnacle 計算值比較'); ['rt', 'rt2', 'rt3'].forEach((k, i) => { o[k] = line[i] || ''; });
     factor('y5', 'A3-26 電子錐因子', EL, CONE, 'k0', 'k', 'kf');
 
     /* A3-27：光子看比值，電子看 R80 深度 */
