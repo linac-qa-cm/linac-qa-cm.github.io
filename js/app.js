@@ -349,7 +349,7 @@
     const old = mine().filter(x => x.id !== rep.id && x.date <= (rep.date || '9999')).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.at || 0) - (b.at || 0)));
     const all = [...old.map(x => merge(M.blank(x.id, ''), JSON.parse(JSON.stringify(x)))), rep], use = more ? all : all.slice(-cut), cols = use.map(r => [r, r === rep ? vm : M.run(r, ctxOf(r))]), lastC = cols.length > 1 ? cols[cols.length - 2] : null, me = cols[cols.length - 1];
     const show = (v, d, s) => (typeof v === 'number' ? (ok(v) ? (s && v > 0 ? '+' : '') + fix(v, d) : '') : esc(v ?? ''));
-    const MK = new Map(cols.map(([r, v]) => [r, tmarks(r, v)])), cellT = r => { const m = MK.get(r); return tags(m).map(([c, t]) => `<b class="tn ${c}">${t.replace('調機，基準沒換', '調機').replace('調機並換', '調機並<br>換')}</b>`).join('') + (m.t || m.old || m.base.length ? `<small>${m.t ? '' : '檢查<br>'}${esc(whoOf(m).join('、'))}</small>` : ''); };
+    const MK = new Map(cols.map(([r, v]) => [r, tmarks(r, v)])), cellT = r => { const m = MK.get(r); return tags(m).map(([c, t]) => `<b class="tn ${c}">${t.replace('調機，基準沒換', '調機').replace('調機並換', '調機並<br>換')}</b>`).join('') + (m.t || m.old || m.base.length ? `<small>${byOf(m) || engOf(m) ? '' : '檢查<br>'}${esc(whoOf(m).join('、'))}</small>` : ''); };
     const tb = ([t, rows]) => `<section class="pan"><h3>${t}</h3><div class="scroll"><table class="ht"><colgroup><col style="width:104px">${Y ? '<col>' : ''}${cols.map(() => '<col>').join('')}<col></colgroup><thead><tr><th></th>${Y ? '<th>基準值</th>' : ''}${cols.map(([r]) => (r === rep ? `<th class="now">這次<small>${esc(ymd(r.date).slice(2))}</small></th>` : `<th><button type="button" class="lk" data-open="${esc(r.id)}" title="開這份報告">${esc(ymd(r.date).slice(5))}<small>${esc(r.date.slice(0, 4))}</small></button></th>`)).join('')}<th>跟上次差</th></tr></thead><tbody>${rows.map(([n, f, d, w, s, b]) => {
       if (n === '調機') return `<tr class="tnr0"><th scope="row">${n}</th>${Y ? '<td></td>' : ''}${cols.map(([r]) => `<td${r === rep ? ' class="now"' : ''}>${cellT(r)}</td>`).join('')}<td></td></tr>`;
       const a = cols.map(([r, v]) => f(r, v)), z = a[a.length - 1], y = a[a.length - 2], df = d !== undefined && ok(z) && ok(y) ? Number(fix(z, d)) - Number(fix(y, d)) : NaN;
@@ -377,18 +377,19 @@
     if (isY(r.m)) return []; const now = doseIn(r, v), l = before(r), got = new Map(), of = p => got.get(p) || got.set(p, doseIn(p, calc(p))).get(p);
     return MODS[r.m].E.map(e => { const p = ok(now.err[e]) && l.find(x => ok(of(x).err[e])), d = p ? Tune.jump(now, of(p), e) : NaN; return ok(d) && !tunedBetween(r, p) ? { e, d, p } : null; }).filter(Boolean);
   }
-  const tunedBetween = (r, p) => Object.values(Store.d.reports).some(x => x.m === r.m.slice(0, 2) + 'Y' && !x.ext && x.date > p.date && x.date <= r.date && Tune.on(x));   // 中間的年度已經記了調機
+  const tunedBetween = (r, p) => Object.values(Store.d.reports).some(x => x.m === r.m.slice(0, 2) + 'Y' && !x.ext && x.date > p.date && x.date <= r.date && (Tune.on(x) || Tune.old(x)));   // 中間的年度已經記了調機
   const jumpText = (l, r) => [...new Set(l.map(x => x.p))].map(p => `${l.filter(x => x.p === p).map(x => `${x.e} ${x.d > 0 ? '高' : '低'} ${fix(Math.abs(x.d), 2)}%`).join('、')}（跟 ${ymd(p.date)} 比，那次檢查 ${insp1(p)}）`).join('；') + `，這次檢查 ${insp1(r)}`;
   function tmarks(r, v) {
     const m = { r, v, t: Tune.on(r), old: Tune.old(r), base: baseHit(r), fc: null, ask: [] }, p = isY(r.m) ? null : before(r).map(x => [x, pn(calc(x).o[/^L2/.test(r.m) ? 'ngas' : 'ndw'])]).find(x => ok(x[1])), f = pn(v.o[/^L2/.test(r.m) ? 'ngas' : 'ndw']);
     if (p && ok(f) && f !== p[1]) m.fc = [p[1], f];
     if (!m.t && !m.old && !m.base.length && !(r.tune && r.tune.on === 'N')) m.ask = jumps(r, v); return m;
   }
-  const tags = m => [(m.t || m.old || m.base.length) && (m.base.length ? ['t2', '調機並換基準'] : ['t1', '調機，基準沒換']), m.fc && ['t3', '換係數'], m.ask.length && ['t4', '可能有調機']].filter(Boolean);
-  const whoOf = m => (m.t && (m.r.tune.by || []).length ? m.r.tune.by : names(m.r.insp).length ? names(m.r.insp) : ['沒寫']);
+  const tags = m => [(m.t || m.old || m.base.length) && (m.base.length ? ['t2', '調機並換基準'] : ['t1', !m.t && m.old && m.old.ref ? '調機' : '調機，基準沒換']), m.fc && ['t3', '換係數'], m.ask.length && ['t4', '可能有調機']].filter(Boolean);
+  const byOf = m => m.t && (m.r.tune.by || []).length > 0, engOf = m => !m.t && !!m.old && m.old.eng;            // 總評寫請工程師調的
+  const whoOf = m => (m.t && (m.r.tune.by || []).length ? m.r.tune.by : engOf(m) ? ['工程師'] : names(m.r.insp).length ? names(m.r.insp) : ['沒寫']);
   function markSay(m) {                        // 一次一句：誰、調了什麼、換了什麼
     const t = m.r.tune || {}, it = l => l.map(x => `${x.e}${Tune.KIND.find(k => k[0] === x.k)[2]}${Tune.full(x) ? ` ${Tune.say(m.r, x, 'a')} → ${Tune.say(m.r, x, 'b')}` : ''}`).join('、');
-    return [m.t ? `${whoOf(m).join('、')} 調的：${it(Tune.items(m.r, m.v.o)) || '沒寫調了哪個能量'}${t.why ? `，${t.why}` : ''}` : m.old ? `總評寫的，檢查 ${insp1(m.r)}：${[m.old.tank ? '架水箱重新調校' : '', it(m.old.items)].filter(Boolean).join('、')}` : m.base.length ? `檢查 ${insp1(m.r)}` : '',
+    return [m.t ? `${byOf(m) ? `${whoOf(m).join('、')} 調的` : `沒寫誰調的，檢查 ${insp1(m.r)}`}：${it(Tune.items(m.r, m.v.o)) || '能量沒寫'}${t.why ? `，${t.why}` : ''}` : m.old ? `${engOf(m) ? '工程師調的（總評寫的）' : `總評寫的，檢查 ${insp1(m.r)}`}：${[m.old.tank ? '架水箱重新調校' : '', it(m.old.items), ...m.old.loose.map(x => `${x.e.join('、')}${x.t ? '調' + x.t : '調機'}${x.e.length ? '' : '，能量沒寫'}`)].filter(Boolean).join('、')}${!m.base.length && m.old.ref ? '；總評有寫定為基準值，網站沒有換基準的紀錄' : ''}` : m.base.length ? `檢查 ${insp1(m.r)}` : '',
       m.base.length ? `換了${m.base.join('、')}的基準` : '', m.fc ? `游離腔係數 ${fix(m.fc[0], 3)} → ${fix(m.fc[1], 3)}` : '', m.ask.length ? `${jumpText(m.ask, m.r)}，沒有調機紀錄${m.fc ? '，也可能是換游離腔造成的' : ''}` : ''].filter(Boolean).join('；');
   }
   const markText = (r, v) => { const m = tmarks(r, v), t = tags(m); return t.length ? `${t.map(x => x[1]).join('、')}：${markSay(m)}` : ''; };
@@ -402,7 +403,7 @@
       <div id="tnbox" hidden>${tbl(hd(E, '調了什麼'), '<tbody>' + Tune.KIND.map(([k, t]) => tr(t, E.map(e => `<td><label class="tnc"><input type="checkbox" data-tn="${k}.${e}" aria-label="${e} ${t}"></label></td>`))).join('') + '</tbody>', 112).replace('<table', '<table class="tnm"')}
       <div class="tng">${Tune.KIND.flatMap(([k, t, s]) => E.map(e => `<div class="tnv" data-tv="${k}.${e}" hidden><b>${e} ${s || t}</b><small>${unit(k, e)} ${Tune.unit({ m: mk }, k, e).trim()}</small><label>調前<input class="box" data-f="tune.v.${k}.${e}.a" id="tn-${k}-${e}-a" inputmode="decimal" autocomplete="off" placeholder=" "></label><label>調後<input class="box auto" data-f="tune.v.${k}.${e}.b" id="tn-${k}-${e}-b" inputmode="decimal" autocomplete="off" placeholder=" "></label></div>`)).join('')}</div>
       <p class="nbl"><span>誰調的：</span><span id="tnby"></span></p><label class="fd">原因<input data-f="tune.why" id="tn-why" autocomplete="off" placeholder="例如 劑量偏高，可以不填"></label><p class="tip" id="tnsay"></p></div></section>`; };
-  const asking = () => !!rep.draft && !(rep.tune && rep.tune.on) && !baseHit(rep).length && jumps(rep, vm).length > 0;
+  const asking = () => !!rep.draft && !(rep.tune && rep.tune.on) && !Tune.old(rep) && !baseHit(rep).length && jumps(rep, vm).length > 0;
   function tuneWho() { const t = rep.tune; if (!t.by.length) t.by = names(rep.insp); }
   // 剛勾的時候，現在的誤差通常就是調前；如果已經比上次小，多半是調完重量過的，留給人填
   function tuneTick(p, on, ask) {
