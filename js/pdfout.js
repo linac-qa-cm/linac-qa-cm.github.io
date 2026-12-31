@@ -1,7 +1,7 @@
 /* 產生 PDF：用程式畫表格，版面固定，不受瀏覽器列印設定影響。座標一律從紙張左上角算起，單位 pt。 */
 (function (root) {
   'use strict';
-  const C = root.Calc || require('./calc.js'), L2 = root.L2 || require('./l2.js'), PD = root.PD || require('./pd.js'), L1M = root.L1M || require('./l1.js'), L1Y = root.L1Y || require('./l1y.js');
+  const C = root.Calc || require('./calc.js'), L2 = root.L2 || require('./l2.js'), PD = root.PD || require('./pd.js'), L1M = root.L1M || require('./l1.js'), L1Y = root.L1Y || require('./l1y.js'), L2Y = root.L2Y || require('./l2y.js');
   const H = 841.89, WID = 595.28;            // A4
   const LAT = c => c < 0x2E80 && !(c >= 0x2500 && c <= 0x27BF);
 
@@ -102,7 +102,7 @@
   }
 
   /* ================= 月報：照現行表單的座標畫，字、線、底色都不變，只填數字 ================= */
-  const LEFT = new Set(['hosp', 'hosp2', 'dept', 'insp', 'rev', 'meter', 'pelec', 'chamber', 'ngas', 'T', 'P', 'ctp', 'date', 'flatdate', 'note', 'ga', 'chsn', 'formNo', 'formRev', 'chk.pass', 'chk.fail', 'stop.Y', 'stop.N', 'lock.Y', 'lock.N']);
+  const LEFT = new Set(['hosp', 'hosp2', 'dept', 'insp', 'rev', 'meter', 'pelec', 'chamber', 'ngas', 'T', 'P', 'ctp', 'date', 'flatdate', 'note', 'ga', 'chsn', 'rt', 'rt2', 'formNo', 'formRev', 'chk.pass', 'chk.fail', 'stop.Y', 'stop.N', 'lock.Y', 'lock.N']);
   class Form {
     constructor(P, doc, f, mw) { Object.assign(this, { P, doc, f, mw }); this.names = new Map(); }
     page(F) {
@@ -200,7 +200,7 @@
   // 每個插槽要印的字。L2 與 L1 的寫法不同，各自照原表單
   function values(rep, vm, org) {
     const o = vm.o, v = { ...o }, d = String(rep.date || '').split('-'), hosp = String(org.hospital || ''), L1 = rep.m === 'L1';
-    const kind = (on, off) => (on ? 'tick' : off), Y1 = rep.m === 'L1Y';
+    const kind = (on, off) => (on ? 'tick' : off), Y1 = rep.m === 'L1Y', Y2 = rep.m === 'L2Y';
     v.insp = rep.insp; v.rev = rep.rev; v.note = vm.note;
     v['chk.pass'] = kind(vm.total === 'pass', L1 ? 'open' : 'shadow'); v['chk.fail'] = kind(vm.total === 'fail', L1 ? 'square' : 'shadow');
     ['stop', 'lock'].forEach(k => { v[k + '.Y'] = kind(rep[k] === 'Y', 'open'); v[k + '.N'] = kind(rep[k] === 'N', L1 ? 'square' : 'open'); });
@@ -213,6 +213,12 @@
       v['chk.pass'] = vm.total === 'pass' ? 'solid' : 'shadow'; v['chk.fail'] = vm.total === 'fail' ? 'solid' : 'shadow';
       L1Y.PH.forEach(e => ['a', 'b'].forEach(k => { v[`b.t${k}_${e}`] = o[`p.t${k}_${e}`]; }));
       if (org.formNo) v.formNo = `編號：${String(org.formNo).replace(/-(QM)-/, '－$1－')}`; if (org.formRev) v.formRev = `最後修訂日期：${String(org.formRev).replace(/月(\d)日/, '月0$1日')}`;
+    } else if (Y2) {
+      const cut = /醫院$/.test(hosp) ? hosp.length - 2 : hosp.length;
+      v.hosp = hosp.slice(0, cut); v.hosp2 = hosp.slice(cut); v.dept = org.dept; [v.Y, v.M, v.D] = d; v.chamber = sn ? `Farmer ${sn}` : '';
+      v.T = o.T ? `( ${o.T})` : '(      )'; v.P = o.P ? `( ${o.P})` : '(      )';
+      v['chk.pass'] = vm.total === 'pass' ? 'solid' : 'shadow'; v['chk.fail'] = vm.total === 'fail' ? 'solid' : 'shadow';
+      L2Y.PH.forEach(e => ['a', 'b'].forEach(k => { v[`b.t${k}_${e}`] = o[`p.t${k}_${e}`]; }));
     } else if (L1) {
       v.hosp = [hosp, org.dept].filter(Boolean).join('   '); v.date = d.length === 3 ? `${d[0]} 年 ${d[1]}月 ${d[2]}日` : ''; v.chsn = sn; v.flatdate = o['b.flatdate'];
       L1M.E.forEach(e => [0, 1, 2].forEach(i => { v[`r${i}.${e}`] = read(rep.r[e][i]); }));
@@ -246,7 +252,7 @@
       Object.keys(F.s).forEach(k => { if (k !== 'note' && k !== 'ga') p.slot(k, v[k.split('#')[0]]); });
       if (F.s.ga) angle(p, F.s.ga, String(rep.ga));
       if (L1 && F === pages[0] && FM.ctp) { const [a, b, c, d] = FM.ctpAt, im = await doc.embedPng('data:image/png;base64,' + FM.ctp); p.pg.drawImage(im, { x: a, y: F.h - d, width: c - a, height: d - b }); }
-      if (F.s.note) note(p, pen, F, v.note, rep.m);
+      if (F.s.note) (rep.m === 'L2Y' ? note2 : note)(p, pen, F, v.note, rep.m);
     }
     /* --- 附件：照順序接在後面 --- */
     for (const a of attach || []) {
@@ -254,7 +260,7 @@
       const src = await P.PDFDocument.load(a.bytes, { ignoreEncryption: true });
       (await doc.copyPages(src, a.pages)).forEach(g => doc.addPage(g));
     }
-    doc.setTitle(`${Y1 ? 'L1 年度品保' : rep.m + ' 月報'} ${ymd(rep.date)}`); doc.setProducer('QA'); doc.setCreator('QA');
+    doc.setTitle(`${/Y$/.test(rep.m) ? rep.m.slice(0, 2) + ' 年度品保' : rep.m + ' 月報'} ${ymd(rep.date)}`); doc.setProducer('QA'); doc.setCreator('QA');
     return { bytes: await doc.save(), pages: doc.getPageCount(), lost: [...f.lost] };
   }
   // A2-18 的 G0 / G90 / G180 / G270：量的那個角度粗體加底線
@@ -281,6 +287,20 @@
       let x = left; const at = [...s].map(ch => { const q = x; x += p.adv(k, ch, p.font(k, ch.codePointAt(0)) || p.f.kai, z); return q; });
       p.run([k, z, y, 0, 0, 1, 0], s, at);
       if (!L1 && s) p.pg.drawRectangle({ x: 56.64, y: F.h - y - (Y1 ? 2.65 : 2.64), width: x - 56.64, height: .6, color: black });
+      y += lh;
+    });
+  }
+  // L2 年度：第一行接在「分析及評估：」後面，之後從左邊開始，每一行都有底線
+  function note2(p, pen, F, text) {
+    const [k, z, y0] = F.s.note, first = F.s.note[7][0], x0 = 56.64, right = 538.7, black = p.P.rgb(0, 0, 0), lh = 27.36, B = '\u0001';
+    const of = ch => p.font(LAT(ch.codePointAt(0)) ? 'T' : k, ch.codePointAt(0)) || p.f.kai, adv = ch => (ch === B ? first - x0 : of(ch).widthOfTextAtSize(ch, z)), wide = s => [...s].reduce((a, ch) => a + adv(ch), 0);
+    let y = y0; const l = pen.wrap(B + text, right - x0, z, wide);
+    l.forEach((s, i) => {
+      if (y > 795) {
+        p.pg = p.doc.addPage([F.w, F.h]); p.names.clear(); y = 90; const t = [...'分析及評估（續）：']; p.run(['K', 12, y, 0, 0, 1, 0], t.join(''), t.map((_, n) => x0 + n * 12)); y += lh * 1.2;
+      }
+      let x = i ? x0 : first; const a = x; [...s.replace(B, '')].forEach(ch => { const f = of(ch); if (ch.trim()) p.put(f, ch, x, y, z, 1, 0, 0, false); x += adv(ch); });
+      const end = i === l.length - 1 ? 551.5 : Math.min(right, x + z); if (s.replace(B, '')) p.pg.drawRectangle({ x: a, y: F.h - y - (i === l.length - 1 ? 2.44 : 2.95), width: end - a, height: .65, color: black });
       y += lh;
     });
   }

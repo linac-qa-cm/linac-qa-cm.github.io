@@ -18,7 +18,7 @@
   // 現在算出來的誤差（%），調後沒有自己填就用這個
   function live(rep, o, k, e) {
     const get = x => { const v = pc(o[x]); return ok(v) ? v : NaN; }, f = v => (ok(v) ? fix(v, 2) : ''), x = /E$/.test(e);
-    if (rep.m === 'L1Y') return k === 'en' ? f(get((x ? 're.' : 'qe.') + e)) : '';
+    if (/Y$/.test(rep.m)) return k === 'en' ? f(get((x ? 're.' : 'qe.') + e)) : '';
     if (k === 'out') return f(get('err.' + e));
     if (k === 'en') return f(x ? get('de1.' + e) : [get('te.' + e), get('pe.' + e)].find(ok));
     const l = (e === '6FFF' ? ['6FFF', '8FFF'] : [e]).flatMap(q => ['fx', 'fy', 'sx', 'sy'].map(s => get(`fe.${q}.${s}`))).filter(ok);
@@ -31,11 +31,14 @@
   }
   const pct = s => (ok(pc(s)) ? String(s).replace('%', '').trim() + '%' : s), full = x => !bare(x.a) && !bare(x.b) && !(ok(pc(x.a)) && pc(x.a) === pc(x.b));
 
+  // L2 年度的 R80 差是 mm，其他都是 %
+  const unit = (rep, k, e) => (rep.m === 'L2Y' && k === 'en' && /E$/.test(e) ? ' mm' : '%'), say = (rep, x, w) => { const u = unit(rep, x.k, x.e), s = x[w]; return u === '%' ? pct(s) : ok(num(s)) ? String(s).trim() + u : s; };
+
   // 總評那一句，照平常的寫法：因…，調整6X，從1.97%到0.80%
   function text(rep, o) {
     const l = items(rep, o); if (!l.length) return ''; let tank = 0;
     const p = KIND.flatMap(([k, , t]) => {
-      const a = l.filter(x => x.k === k), g = [...a.filter(full).map(x => `${x.e}${t}，從${pct(x.a)}到${pct(x.b)}`)], r = a.filter(x => !full(x)).map(x => x.e); if (r.length) g.push(r.join('、') + t);
+      const a = l.filter(x => x.k === k), g = [...a.filter(full).map(x => `${x.e}${t}，從${say(rep, x, 'a')}到${say(rep, x, 'b')}`)], r = a.filter(x => !full(x)).map(x => x.e); if (r.length) g.push(r.join('、') + t);
       return g.map(s => (k !== 'out' && !tank++ ? '架水箱' : '') + '調整' + s);
     }), w = String(rep.tune.why || '').trim().replace(/^因為?/, '').replace(/[，。；\s]+$/, '');
     return (w ? `因${w}，` : '') + p.join('，');
@@ -65,7 +68,7 @@
     return Math.abs(d) > LIM && Math.abs(c) > LIM && d * c > 0 ? d : NaN;
   }
 
-  const api = { KIND, LIM, open, on, live, items, full, text, join, miss, old, jump, pct, pc };
+  const api = { KIND, LIM, open, on, live, items, full, text, join, miss, old, jump, pct, pc, unit, say };
   root.Tune = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

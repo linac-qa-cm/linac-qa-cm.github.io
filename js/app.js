@@ -3,7 +3,8 @@
   'use strict';
   const { num, ok, fix } = Calc;
   const { JAW, FS, FS2, VK, ANG } = L2;
-  const MODS = { L1: L1M, L2, L1Y, L1R: Repair.L1R, L2R: Repair.L2R }, BASES = { L1: L1M.BASE, L2: L2.BASE, L1Y: L1Y.BASE };
+  const MODS = { L1: L1M, L2, L1Y, L2Y, L1R: Repair.L1R, L2R: Repair.L2R }, BASES = { L1: L1M.BASE, L2: L2.BASE, L1Y: L1Y.BASE, L2Y: L2Y.BASE };
+  const isY = m => /Y$/.test(m), mac = () => mk.slice(0, 2);      // L1Y、L2Y 是年度
   const steps = document.querySelector('#steps'); let pg = 0;      // 月報、年報分成幾個分頁，pg 是目前這頁
   let mk = 'L2', M = L2, rk = 'L2', fx = false; // mk 是機器，rk 是報告種類；維修後檢測的 rk 是 L1R、L2R，fx 為真
   const kindTo = k => { rk = k; fx = /R$/.test(k); mk = k.replace(/R$/, ''); M = MODS[k]; };
@@ -16,7 +17,7 @@
   const set = (o, p, v) => { const k = p.split('.'), l = k.pop(); k.reduce((a, x) => a[x], o)[l] = v; };
   const cals = () => Object.values(Store.d.cal), org = () => Store.d.conf.org || {};
 
-  const NAME = { L1: 'L1 月報', L2: 'L2 月報', L1Y: 'L1 年度', L1R: 'L1 維修後檢測', L2R: 'L2 維修後檢測' };
+  const NAME = { L1: 'L1 月報', L2: 'L2 月報', L1Y: 'L1 年度', L2Y: 'L2 年度', L1R: 'L1 維修後檢測', L2R: 'L2 維修後檢測' };
   const titleOf = r => (/R$/.test(r.m) && r.kind === 'cal' ? `${r.m.slice(0, 2)} 年度校驗後檢測` : NAME[r.m]);
   let want = null, flt = '', grpNow = '';                   // want：首頁指定要開哪一份
   let undo = null, more = false, tab = 'l2', rep = null, last = {}, vm = null, pd = null, pv = null, A = { files: [], pick: {} }, DL = null, timer = 0, orgTimer = 0, changed = false;
@@ -73,7 +74,7 @@
   }
 
   // 送校：org.out[序號] 是還在等哪幾種係數的報告；等到了才能再選
-  const out1 = sn => (org().out || {})[sn] || [], qOf = (kind, m) => (kind === 'meter' ? 'pelec' : m === 'L2' ? 'nk' : 'ndw');
+  const out1 = sn => (org().out || {})[sn] || [], qOf = (kind, m) => (kind === 'meter' ? 'pelec' : /^L2/.test(m) ? 'nk' : 'ndw');
   const gone = (sn, kind, m) => out1(sn).includes(qOf(kind, m));
   function setOut(sn, list) { const o = { ...org(), out: { ...(org().out || {}) } }; if (list.length) o.out[sn] = list; else delete o.out[sn]; Store.put('conf', 'org', o); }
   // 新報告預設的儀器在送校，就換成還能用的那一支；有好幾支就留白讓人選
@@ -207,8 +208,10 @@
     ];
   }
 
+  const l2yHtml = () => L2YView.html({ sec, kit, klg, kc, tbl, hd, tr, txt, inp, one, out, say, bas, bases, outs, pan, line, yn, pick, note });
+
   function paginate() {
-    const T = M.TABS, h = { L1: l1Html, L2: l2Html, L1Y: l1yHtml }[mk](); if (fx) h.splice(0, h.length, fixHtml(), ...h.slice(0, 4), cmpHtml());
+    const T = M.TABS, h = { L1: l1Html, L2: l2Html, L1Y: l1yHtml, L2Y: l2yHtml }[mk](); if (fx) h.splice(0, h.length, fixHtml(), ...h.slice(0, 4), cmpHtml());
     h[pageOf('tune')] += tuneHtml();
     steps.innerHTML = T.map(([t], i) => `<button type="button" role="tab" id="tab-${i}" data-tab="${i}" aria-controls="pg-${i}"><b>${t}</b><b class="sh">${T[i][2]}</b><span></span></button>`).join('');
     h.push('<div id="hist"></div>'); const sum = T.length - 2;   // 最後一頁是歷次，前一頁是總評
@@ -223,11 +226,11 @@
     foldKit(true);
     if (top && steps.getBoundingClientRect().top < 1) $('#form').scrollIntoView({ block: 'start' });
   }
-  const pageOf = k => (k === 'tune' ? (mk === 'L1Y' ? 2 : 0) : M.TABS.findIndex(t => t[1].includes(k)));
-  // 年度品保：同一天的 L1 月報量過的值，自動帶進空格
+  const pageOf = k => (k === 'tune' ? (isY(mk) ? 2 : 0) : M.TABS.findIndex(t => t[1].includes(k)));
+  // 年度品保：同一天的月報量過的值，自動帶進空格
   function pullMonth() {
-    if (fx) return pullCal(); if (mk !== 'L1Y' || rep.fin) return; const m = Object.values(Store.d.reports).filter(x => x.m === 'L1' && x.date === rep.date && !x.ext).sort((a, b) => (b.at || 0) - (a.at || 0))[0], n = m ? L1Y.pull(rep, merge(L1M.blank('', ''), m)) : 0;
-    $('#pullmsg').textContent = n ? `已從 ${ymd(rep.date)} 的 L1 月報帶入 ${n} 格：儀器、溫壓、10*10 和 15*15 讀數。` : ''; if (n) { load($('#v-month'), rep); touch(true); }
+    if (fx) return pullCal(); if (!isY(mk) || rep.fin) return; const m = Object.values(Store.d.reports).filter(x => x.m === mac() && x.date === rep.date && !x.ext).sort((a, b) => (b.at || 0) - (a.at || 0))[0], n = m ? M.pull(rep, merge(MODS[mac()].blank('', ''), m)) : 0;
+    $('#pullmsg').textContent = n ? `已從 ${ymd(rep.date)} 的 ${mac()} 月報帶入 ${n} 格：儀器、溫壓、${mk === 'L1Y' ? '10*10 和 15*15 讀數' : 'A3-31 的 Open 讀數'}。` : ''; if (n) { load($('#v-month'), rep); touch(true); }
   }
 
   // 年度校驗後檢測：同一天的月報量過的劑量和平坦對稱，帶進空格；月報不動，每一項都先是「只比較」
@@ -256,7 +259,7 @@
   const mine = () => Object.values(Store.d.reports).filter(x => x.m === rk && x.date && !x.ext), prevRep = () => mine().filter(x => x.id !== rep.id && x.date < (rep.date || '9999')).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (b.at || 0) - (a.at || 0)))[0];
   function fresh() {                           // 新報告：儀器、人員照上次，連鎖預設通過
     const r = M.blank(rk + '-' + Date.now().toString(36), today()); r.draft = 1; rep = r; const p = fx ? Object.values(Store.d.reports).filter(x => (x.m === mk || x.m === rk) && x.date && !x.ext).sort((a, b) => (a.date < b.date ? 1 : -1))[0] : prevRep();
-    if (p) (mk === 'L1Y' ? ['insp', 'rev'] : ['meter', 'chamber', 'insp', 'rev', 'ga']).forEach(k => { if (k in r && !bare(p[k])) r[k] = p[k]; });
+    if (p) (isY(mk) ? ['insp', 'rev'] : ['meter', 'chamber', 'insp', 'rev', 'ga']).forEach(k => { if (k in r && !bare(p[k])) r[k] = p[k]; });
     if (mk === 'L1') r.chamber = '1139';     // L1 固定用這一支，送校時再自己改
     ['meter', 'chamber'].forEach(k => { r[k] = usable1(r[k], k, mk); });
     if (mk === 'L1Y') L1Y.EL.forEach(e => { const v = r80Ref(r)[e]; if (ok(v)) r.r80[e] = fix(v, 2); });
@@ -272,12 +275,14 @@
   }
   // X、Y 總寬是兩邊相加；還沒確認的灰字也先加給你看，一樣是灰的
   function sums() {
-    const F = mk.toLowerCase(), a = mk === 'L1Y' ? [] : [...FS.flatMap(f => [[`fsz.${f}`, 0, 1, 'X'], [`fsz.${f}`, 2, 3, 'Y']]), ...(mk === 'L2' ? ['mlc', 'jaw', 'leaf'].flatMap(k => FS2.map(f => [`${k}.${f}`, 0, 1, 'X'])) : [])];
+    const F = mk.toLowerCase(), a = isY(mk) ? [] : [...FS.flatMap(f => [[`fsz.${f}`, 0, 1, 'X'], [`fsz.${f}`, 2, 3, 'Y']]), ...(mk === 'L2' ? ['mlc', 'jaw', 'leaf'].flatMap(k => FS2.map(f => [`${k}.${f}`, 0, 1, 'X'])) : [])];
     a.forEach(([p, i, j, n]) => {
       const o = $(`#form [data-o="${p}.${n}"]`), c = [i, j].map(k => $(`#${id(F, `${p}.${k}`)}`)), v = c.map(x => num(x.value.trim() || (x.classList.contains('last') ? x.placeholder : ''))), g = c.some(x => !x.value.trim());
       if (g) o.textContent = fix(v[0] + v[1], 1); o.classList.toggle('ghost', g);
     });
   }
+  // L2 年度：同一個擺位的讀數空著時，用灰字先放 A3-25 的 10*10，計算也用它
+  function follow() { Object.entries(M.SAME || {}).forEach(([f, z]) => { const x = $(`#${id(mk.toLowerCase(), f)}`), v = get(rep, z); if (x) { x.placeholder = bare(v) ? ' ' : v; x.classList.toggle('last', !bare(v)); } }); }
   function keepLast(i) {
     const p = prevRep();
     if (undo && undo.i === i && !carry()[i].some(f => bare(get(rep, f)) && p && !bare(get(p, f)))) { undo.l.forEach(f => set(rep, f, '')); undo = null; }
@@ -297,14 +302,14 @@
     const o = twin(rk, today()); if (!o) return openRep(); askTwin(o, () => openRep(o.id), () => openRep());
   }
   // 同一種報告、同一個月（年度是同一年）的另一份；維修後檢測一個月可以好幾次，不算
-  function twin(m, date, not) { const n = m === 'L1Y' ? 4 : 7; return !['L1', 'L2', 'L1Y'].includes(m) || !date ? undefined : Object.values(Store.d.reports).filter(x => x.m === m && !x.ext && x.id !== not && (x.date || '').slice(0, n) === date.slice(0, n)).sort((a, b) => (a.date < b.date ? 1 : -1))[0]; }
+  function twin(m, date, not) { const n = isY(m) ? 4 : 7; return !['L1', 'L2', 'L1Y', 'L2Y'].includes(m) || !date ? undefined : Object.values(Store.d.reports).filter(x => x.m === m && !x.ext && x.id !== not && (x.date || '').slice(0, n) === date.slice(0, n)).sort((a, b) => (a.date < b.date ? 1 : -1))[0]; }
   function askTwin(o, old, neu) {
-    const f = ask(`<h2>${o.m === 'L1Y' ? '今年' : '這個月'}已經有一份了</h2><p>${esc(ymd(o.date))} 的 ${NAME[o.m]}。要開那一份，還是另外開新的？</p><div class="row"><button class="btn" type="button" data-no>取消</button><button class="btn" type="button" id="rnew2">另外開新的</button><button class="btn main">開那一份</button></div>`, () => { setTimeout(old); });
+    const f = ask(`<h2>${isY(o.m) ? '今年' : '這個月'}已經有一份了</h2><p>${esc(ymd(o.date))} 的 ${NAME[o.m]}。要開那一份，還是另外開新的？</p><div class="row"><button class="btn" type="button" data-no>取消</button><button class="btn" type="button" id="rnew2">另外開新的</button><button class="btn main">開那一份</button></div>`, () => { setTimeout(old); });
     f.querySelector('#rnew2').onclick = () => { dlg.close(); neu(); };
   }
   let dateWas = '', told = '';                 // 打開時的日期；同一份只問一次
   function askDate(d) {                        // 日期改到已經有報告的月份
-    const n = mk === 'L1Y' ? 4 : 7, o = twin(rk, d, rep.id); if (!o || d.slice(0, n) === dateWas.slice(0, n) || told === rep.id + o.id || dlg.open) return; told = rep.id + o.id;
+    const n = isY(mk) ? 4 : 7, o = twin(rk, d, rep.id); if (!o || d.slice(0, n) === dateWas.slice(0, n) || told === rep.id + o.id || dlg.open) return; told = rep.id + o.id;
     ask(`<h2>${n === 4 ? `${d.slice(0, 4)} 年` : `${d.slice(0, 4)} 年 ${+d.slice(5, 7)} 月`}已經有一份了</h2><p>${esc(ymd(o.date))} 的 ${NAME[rk]}。要開那一份，還是這份照樣用這個日期？${Store.d.reports[rep.id] || changed ? '現在這份會留著，不要的話再自己刪。' : ''}</p>${acts('開那一份', '照樣用這個日期')}`, () => { setTimeout(() => { saveNow(); openRep(o.id); }); });
   }
 
@@ -314,13 +319,14 @@
   const off = (a, z) => worst(a.map((v, i) => num(v) - (Array.isArray(z) ? z[i] : z))), turnOff = a => worst(a.map((v, i) => ((num(v) - ANG[i] + 540) % 360) - 180));
   // 一列：[名稱, 取值, 小數位, 差多少標黃（容許值的一半）, 是否帶正負號, 基準值]
   function histRows() {
-    const l = histAll(), tn = ['調機', markText]; if (!fx) { l[mk === 'L1Y' ? 2 : 0][1].unshift(tn); return l; }
+    const l = histAll(), tn = ['調機', markText]; if (!fx) { l[isY(mk) ? 2 : 0][1].unshift(tn); return l; }
     if (mk === 'L1') { const F = L1M.FE, n = e => ({ '6FFF': '6FFF 3 cm', '8FFF': '6FFF 8 cm' }[e] || e), f = (a, b, es) => es.flatMap(e => [[a, 'X'], [b, 'Y']].map(([k, x]) => [`${a[0] === 'f' ? n(e) : e} ${x}`, r => num(r.fsp[e][k]), 2, 1])); l.splice(5, 0, ['有假體 平坦性 %', f('fx', 'fy', F)], ['有假體 對稱性 %', f('sx', 'sy', F.filter(e => e !== '8FFF'))]); }
     return [['檢測', [['類型', r => Repair.KIND[r.kind]], ['原因', r => r.why], tn]], ...l];
   }
   function histAll() {
     const o = (k, t, d, w, s, b) => [t, (r, v) => pn(v.o[k]), d, w, s, b && ((r, v) => pn(v.o[b]))], tx = (t, f) => [t, f];
-    const kitRows = [tx('游離腔', r => r.chamber), o(mk === 'L2' ? 'ngas' : 'ndw', mk === 'L2' ? 'Ngas' : 'ND,W', 3), tx('靜電計', r => r.meter), o('pelec', '靜電計係數', 4)];
+    const kitRows = [tx('游離腔', r => r.chamber), o(mac() === 'L2' ? 'ngas' : 'ndw', mac() === 'L2' ? 'Ngas' : 'ND,W', 3), tx('靜電計', r => r.meter), o('pelec', '靜電計係數', 4)];
+    if (mk === 'L2Y') return L2YView.hist(o, tx, kitRows);
     if (mk === 'L1Y') {
       const { PH, EL, FS: F, CONE, MU, ISO } = L1Y;
       return [['A3-24 光子照野因子', PH.flatMap(e => F.map(k => o(`sr.${e}.${k}`, `${e} ${k}*${k}`, 3, .01, 0, `b.sf_${e}_${k}`)))], ['A3-25 電子錐因子', EL.flatMap(e => CONE.map(k => o(`kr.${e}.${k}`, `${e} ${k}*${k}`, 3, .01, 0, `b.kf_${e}_${k}`)))],
@@ -339,7 +345,7 @@
       ['葉片位置', L ? [['MLC', 'mlc'], ['遮檔器', 'jaw'], ['A2-18', 'leaf']].map(([t, k]) => [t + ' mm', r => worst(FS2.map(f => off(r[k][f], f * 5))), 1, k === 'leaf' ? .5 : 1]) : L1M.LEAF.map((t, i) => tx(t, r => String(r.leaf[i]).replace(/mm/i, '').trim()))], ['儀器', kitRows]];
   }
   function paintHist() {
-    const box = $('#hist'), Y = mk === 'L1Y', cut = innerWidth < 820 ? 3 : Y ? 3 : 6;
+    const box = $('#hist'), Y = isY(mk), cut = innerWidth < 820 ? 3 : Y ? 3 : 6;
     const old = mine().filter(x => x.id !== rep.id && x.date <= (rep.date || '9999')).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.at || 0) - (b.at || 0)));
     const all = [...old.map(x => merge(M.blank(x.id, ''), JSON.parse(JSON.stringify(x)))), rep], use = more ? all : all.slice(-cut), cols = use.map(r => [r, r === rep ? vm : M.run(r, ctxOf(r))]), lastC = cols.length > 1 ? cols[cols.length - 2] : null, me = cols[cols.length - 1];
     const show = (v, d, s) => (typeof v === 'number' ? (ok(v) ? (s && v > 0 ? '+' : '') + fix(v, d) : '') : esc(v ?? ''));
@@ -368,20 +374,20 @@
   }
   // 跟上一次量到的差超過 1%（已扣掉游離腔係數的影響）
   function jumps(r, v) {
-    if (r.m === 'L1Y') return []; const now = doseIn(r, v), l = before(r), got = new Map(), of = p => got.get(p) || got.set(p, doseIn(p, calc(p))).get(p);
+    if (isY(r.m)) return []; const now = doseIn(r, v), l = before(r), got = new Map(), of = p => got.get(p) || got.set(p, doseIn(p, calc(p))).get(p);
     return MODS[r.m].E.map(e => { const p = ok(now.err[e]) && l.find(x => ok(of(x).err[e])), d = p ? Tune.jump(now, of(p), e) : NaN; return ok(d) && !tunedBetween(r, p) ? { e, d, p } : null; }).filter(Boolean);
   }
   const tunedBetween = (r, p) => Object.values(Store.d.reports).some(x => x.m === r.m.slice(0, 2) + 'Y' && !x.ext && x.date > p.date && x.date <= r.date && Tune.on(x));   // 中間的年度已經記了調機
   const jumpText = (l, r) => [...new Set(l.map(x => x.p))].map(p => `${l.filter(x => x.p === p).map(x => `${x.e} ${x.d > 0 ? '高' : '低'} ${fix(Math.abs(x.d), 2)}%`).join('、')}（跟 ${ymd(p.date)} 比，那次檢查 ${insp1(p)}）`).join('；') + `，這次檢查 ${insp1(r)}`;
   function tmarks(r, v) {
-    const m = { r, v, t: Tune.on(r), old: Tune.old(r), base: baseHit(r), fc: null, ask: [] }, p = r.m === 'L1Y' ? null : before(r).map(x => [x, pn(calc(x).o[/^L2/.test(r.m) ? 'ngas' : 'ndw'])]).find(x => ok(x[1])), f = pn(v.o[/^L2/.test(r.m) ? 'ngas' : 'ndw']);
+    const m = { r, v, t: Tune.on(r), old: Tune.old(r), base: baseHit(r), fc: null, ask: [] }, p = isY(r.m) ? null : before(r).map(x => [x, pn(calc(x).o[/^L2/.test(r.m) ? 'ngas' : 'ndw'])]).find(x => ok(x[1])), f = pn(v.o[/^L2/.test(r.m) ? 'ngas' : 'ndw']);
     if (p && ok(f) && f !== p[1]) m.fc = [p[1], f];
     if (!m.t && !m.old && !m.base.length && !(r.tune && r.tune.on === 'N')) m.ask = jumps(r, v); return m;
   }
   const tags = m => [(m.t || m.old || m.base.length) && (m.base.length ? ['t2', '調機並換基準'] : ['t1', '調機，基準沒換']), m.fc && ['t3', '換係數'], m.ask.length && ['t4', '可能有調機']].filter(Boolean);
   const whoOf = m => (m.t && (m.r.tune.by || []).length ? m.r.tune.by : names(m.r.insp).length ? names(m.r.insp) : ['沒寫']);
   function markSay(m) {                        // 一次一句：誰、調了什麼、換了什麼
-    const t = m.r.tune || {}, it = l => l.map(x => `${x.e}${Tune.KIND.find(k => k[0] === x.k)[2]}${Tune.full(x) ? ` ${Tune.pct(x.a)} → ${Tune.pct(x.b)}` : ''}`).join('、');
+    const t = m.r.tune || {}, it = l => l.map(x => `${x.e}${Tune.KIND.find(k => k[0] === x.k)[2]}${Tune.full(x) ? ` ${Tune.say(m.r, x, 'a')} → ${Tune.say(m.r, x, 'b')}` : ''}`).join('、');
     return [m.t ? `${whoOf(m).join('、')} 調的：${it(Tune.items(m.r, m.v.o)) || '沒寫調了哪個能量'}${t.why ? `，${t.why}` : ''}` : m.old ? `總評寫的，檢查 ${insp1(m.r)}：${[m.old.tank ? '架水箱重新調校' : '', it(m.old.items)].filter(Boolean).join('、')}` : m.base.length ? `檢查 ${insp1(m.r)}` : '',
       m.base.length ? `換了${m.base.join('、')}的基準` : '', m.fc ? `游離腔係數 ${fix(m.fc[0], 3)} → ${fix(m.fc[1], 3)}` : '', m.ask.length ? `${jumpText(m.ask, m.r)}，沒有調機紀錄${m.fc ? '，也可能是換游離腔造成的' : ''}` : ''].filter(Boolean).join('；');
   }
@@ -391,10 +397,10 @@
     return l.length ? `<section class="pan"><h3>調機紀錄</h3><ul class="tnl">${l.map(m => `<li>${m.r === rep ? '<b>這次</b>' : `<button type="button" class="lk" data-go="${m.r.m}" data-id="${esc(m.r.id)}">${esc(ymd(m.r.date))}</button>`}<span>${titleOf(m.r)}</span><span>${tags(m).map(([c, t]) => `<b class="tn ${c}">${t}</b>`).join(' ')}</span><span>${esc(markSay(m))}</span></li>`).join('')}</ul></section>` : '';
   }
 
-  const tuneHtml = () => { const E = M.E, unit = (k, e) => (k !== 'en' ? (k === 'fs' ? '最大誤差' : '誤差') : mk === 'L1Y' ? (/E$/.test(e) ? 'R80 處誤差' : 'D100 誤差') : /E$/.test(e) ? 'd80 誤差' : mk === 'L1' ? 'TPR 誤差' : 'A2-5 誤差');
+  const tuneHtml = () => { const E = M.E, unit = (k, e) => (k !== 'en' ? (k === 'fs' ? '最大誤差' : '誤差') : mk === 'L2Y' ? (/E$/.test(e) ? 'R80 差' : 'D100 誤差') : mk === 'L1Y' ? (/E$/.test(e) ? 'R80 處誤差' : 'D100 誤差') : /E$/.test(e) ? 'd80 誤差' : mk === 'L1' ? 'TPR 誤差' : 'A2-5 誤差');
     return `<section class="pan" id="s-tune"><h2><b>這次有調機</b><small>直接調機器，基準沒換也要記</small><span class="st">${yn('tune.on', [['N', '沒有'], ['Y', '有']])}</span></h2><div id="tnask" hidden><p class="warn"></p><div class="row"><button class="btn sm" type="button" data-tna="Y">有調機</button><button class="btn sm" type="button" data-tna="N">沒有調機</button></div></div>
       <div id="tnbox" hidden>${tbl(hd(E, '調了什麼'), '<tbody>' + Tune.KIND.map(([k, t]) => tr(t, E.map(e => `<td><label class="tnc"><input type="checkbox" data-tn="${k}.${e}" aria-label="${e} ${t}"></label></td>`))).join('') + '</tbody>', 112).replace('<table', '<table class="tnm"')}
-      <div class="tng">${Tune.KIND.flatMap(([k, t, s]) => E.map(e => `<div class="tnv" data-tv="${k}.${e}" hidden><b>${e} ${s || t}</b><small>${unit(k, e)} %</small><label>調前<input class="box" data-f="tune.v.${k}.${e}.a" id="tn-${k}-${e}-a" inputmode="decimal" autocomplete="off" placeholder=" "></label><label>調後<input class="box auto" data-f="tune.v.${k}.${e}.b" id="tn-${k}-${e}-b" inputmode="decimal" autocomplete="off" placeholder=" "></label></div>`)).join('')}</div>
+      <div class="tng">${Tune.KIND.flatMap(([k, t, s]) => E.map(e => `<div class="tnv" data-tv="${k}.${e}" hidden><b>${e} ${s || t}</b><small>${unit(k, e)} ${Tune.unit({ m: mk }, k, e).trim()}</small><label>調前<input class="box" data-f="tune.v.${k}.${e}.a" id="tn-${k}-${e}-a" inputmode="decimal" autocomplete="off" placeholder=" "></label><label>調後<input class="box auto" data-f="tune.v.${k}.${e}.b" id="tn-${k}-${e}-b" inputmode="decimal" autocomplete="off" placeholder=" "></label></div>`)).join('')}</div>
       <p class="nbl"><span>誰調的：</span><span id="tnby"></span></p><label class="fd">原因<input data-f="tune.why" id="tn-why" autocomplete="off" placeholder="例如 劑量偏高，可以不填"></label><p class="tip" id="tnsay"></p></div></section>`; };
   const asking = () => !!rep.draft && !(rep.tune && rep.tune.on) && !baseHit(rep).length && jumps(rep, vm).length > 0;
   function tuneWho() { const t = rep.tune; if (!t.by.length) t.by = names(rep.insp); }
@@ -443,7 +449,7 @@
     if ($('#x80')) $('#x80').hidden = !EL.some(e => vm.info.x[e]);
     $$('#x80 .note').forEach(x => x.classList.toggle('good', /，合格$/.test(x.textContent)));
     $$('.odr', f).forEach(x => { x.hidden = !$$('output', x).some(o => o.textContent); });
-    hints(); sums(); marks(f, rep); paintSel(); paintCmp(); paintStat(); paintTune();
+    hints(); follow(); sums(); marks(f, rep); paintSel(); paintCmp(); paintStat(); paintTune();
     const word = s => { const n = vm.need[s].length; return { none: '還沒填', part: n ? `還有 ${n} 格` : s === 'a6' ? '要加測' : '看說明', pass: '合格', fail: '超出', skip: '' }[vm.st[s]]; };
     $$('[data-st*="|"]', f).forEach(t => { const [s, l] = t.dataset.st.split('|'), es = l.split(','), n = vm.need[s].filter(p => es.includes(p.split('.')[1])).length, c = es.some(e => vm.bad['err.' + e]) ? 'fail' : !n ? (es.every(e => vm.o['err.' + e]) ? 'pass' : 'part') : n === es.length * 3 ? 'none' : 'part'; t.className = 'st ' + c; t.textContent = { fail: '超出', pass: '合格', none: '還沒填' }[c] || (n ? `還有 ${n} 格` : '看上面儀器'); });
     SEC.forEach(([s]) => $$(`[data-st="${s}"]`).forEach(t => { t.textContent = word(s); t.className = 'st ' + vm.st[s]; }));
@@ -506,13 +512,13 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
       try {
         const bytes = new Uint8Array(await f.arrayBuffer()); let pages;
         if (mcc) {
-          const t = new TextDecoder('latin1').decode(bytes), Y = mk === 'L1Y', two = mk === 'L2' ? null : MCC.read(t), wt = two ? null : Tank.read(t);
-          if (Y && two) { msg.push(`${f.name} 是 2D array 的檔，請到 L1 月報或 L1 維修後檢測放`); continue; }
-          if (!Y && wt) { msg.push(`${f.name} 是水箱的檔，請到 L1 年度的「深度劑量」放`); continue; }
+          const t = new TextDecoder('latin1').decode(bytes), Y = isY(mk), two = mk === 'L2' ? null : MCC.read(t), wt = two ? null : Tank.read(t);
+          if (Y && two) { msg.push(`${f.name} ${mk === 'L2Y' ? '不是水箱的檔，沒有加入' : '是 2D array 的檔，請到 L1 月報或 L1 維修後檢測放'}`); continue; }
+          if (!Y && wt) { msg.push(`${f.name} 是水箱的檔，請到 ${mac()} 年度的「深度劑量」放`); continue; }
           const got = Y ? wt : two; if (!got || !(Y ? got.scans : [got]).every(x => M.E.includes(x.e))) { msg.push(`${f.name} 讀不出 ${mk.slice(0, 2)} 的${Y ? '水箱' : '平坦性'}資料，沒有加入`); continue; }
           if (grp === 'ph') got.ph = 1; pages = [got];
         }
-        else if (mk === 'L1Y') { const lib = await getPdfjs(), task = lib.getDocument({ data: bytes.slice(0), isEvalSupported: false }), d = await task.promise; pages = [{ kind: 'other', n: d.numPages }]; await task.destroy(); }
+        else if (isY(mk)) { const lib = await getPdfjs(), task = lib.getDocument({ data: bytes.slice(0), isEvalSupported: false }), d = await task.promise; pages = [{ kind: 'other', n: d.numPages }]; await task.destroy(); }
         else { const q = await ReadPDF.read(await getPdfjs(), bytes); pages = q.kind ? q.pages.filter(p => p.kind) : [{ kind: 'other', n: q.n }]; }
         const ph = grp === 'ph' && mcc, keep = !mcc; A.files = A.files.filter(x => x.name !== f.name || !!(x.pages[0] || {}).ph !== ph); A.files.push({ name: f.name, bytes: keep ? bytes : null, pages });   // .mcc 讀完只留數值和曲線點，原檔不上傳
         if (!rep.date) { const p = pages.find(q => q.when || q.date); if (p) rep.date = (p.when || p.date).slice(0, 10); }
@@ -556,15 +562,16 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
   const scans = () => A.files.flatMap(f => f.pages.filter(p => p.kind === 'tank').flatMap(p => p.scans.map(x => ({ ...x, file: f.name }))));
   // R80 的基準深度：設過基準就用基準，沒有就用上一份年度填的深度
   function r80Ref(r) {
+    if (r.m === 'L2Y') return Object.fromEntries(L2Y.EL.map(e => [e, num((Calc.base(Repair.strip(Store.d.base.L2Y, r.id), 'rd_' + e, r.date) || {}).v)]));
     const b = Repair.strip(Store.d.base.L1Y, r.id), p = Object.values(Store.d.reports).filter(x => x.m === 'L1Y' && !x.ext && x.id !== r.id && x.date < (r.date || '9999')).sort((a, c) => (a.date < c.date ? 1 : -1));
     return Object.fromEntries(L1Y.EL.map(e => { const h = Calc.base(b, 'rd_' + e, r.date), q = p.map(x => num((x.r80 || {})[e])).find(ok); return [e, h ? num(h.v) : q]; }));
   }
-  const tctx = () => { const ref = r80Ref(rep); L1Y.EL.forEach(e => { if (!ok(ref[e]) && !(rep.tkm || {})[e]) ref[e] = num(rep.r80[e]); }); return { ref, tk: rep.tk, all: scans() }; };
+  const tctx = () => { const ref = r80Ref(rep); if (mk === 'L1Y') L1Y.EL.forEach(e => { if (!ok(ref[e]) && !(rep.tkm || {})[e]) ref[e] = num(rep.r80[e]); }); return { m: mac(), ref, tk: rep.tk, all: scans() }; };
   // 量測日期跟檢查日期不同：整批只問一次
   const tankDay = all => { const d = [...new Set(all.map(x => x.when.slice(0, 10)).filter(x => x && x !== rep.date))].sort().map(ymd).join('、'); return d && { lv: 'yel', code: 'date', day: d, t: `量測日期是 ${d}，跟檢查日期 ${ymd(rep.date)} 不同`, s: { id: '_' }, done: (((rep.tk || {})._ || {}).ok || {}).date === d }; };
-  const tankOpen = lv => { if (mk !== 'L1Y') return []; const c = tctx(); const d = tankDay(c.all); return c.all.flatMap(x => Tank.open(Tank.check(x, c)).map(y => ({ ...y, s: x }))).concat(d && !d.done ? [d] : []).filter(y => !lv || y.lv === lv); };
+  const tankOpen = lv => { if (!isY(mk)) return []; const c = tctx(); const d = tankDay(c.all); return c.all.flatMap(x => Tank.open(Tank.check(x, c)).map(y => ({ ...y, s: x }))).concat(d && !d.done ? [d] : []).filter(y => !lv || y.lv === lv); };
   function tankFill() {
-    const o = Tank.fill(scans(), tctx()); Object.assign(rep.q, o.q); Object.assign(rep.r80, o.r80); Object.assign(rep.rp, o.rp); rep.tkm = o.m;
+    const o = Tank.fill(scans(), tctx()); Object.assign(rep.q, o.q); if (mk === 'L2Y') Object.assign(rep.r80, o.m); else { Object.assign(rep.r80, o.r80); Object.assign(rep.rp, o.rp); } rep.tkm = o.m;
   }
   const scanName = x => `${x.e} ${x.type === 'PDD' ? (Tank.isE(x) ? (x.fixed ? 'PDD' : 'PDI') : 'PDD') : x.type + ' 剖面'}`;
   function paintTank() {
@@ -575,7 +582,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
     box.innerHTML = (day && !day.done ? `<p class="tkm yel day"><span>${esc(day.t)}</span><button class="btn sm" type="button" data-tk="_" data-okc="date">確認沒問題</button></p>` : '') + l.map(([x, i]) => {
       const r = Tank.check(x, c), op = Tank.open(r), lv = op.some(y => y.lv === 'red') ? 'red' : op.length ? 'yel' : r.old ? 'old' : 'good', sh = x.type === 'PDD' && Tank.isE(x) && ((rep.tk || {})[x.id] || {}).sh;
       const v = x.type !== 'PDD' ? (ok(x.w) ? [f('寬', fix(Tank.sid(x), 2) + ' cm'), f('中心', Calc.sgn(x.c, 2) + ' mm'), f('平坦', fix(x.flat, 2) + '%'), f('對稱', fix(x.sym, 2) + '%')] : []) : Tank.isE(x) ? [f('R80', fix(x.r80 + r.sh, 2) + ' mm'), f('R50', fix(x.r50 + r.sh, 2) + ' mm')] : [f('D100', fix(x.d100, 2) + '%')];
-      return `<div class="tk ${lv}"><p class="tkh"><b>${scanName(x)}</b><small>${esc(x.fy)}×${esc(x.fx)}　${esc(ymd(x.when).slice(0, 16))}</small><span class="tkv">${v.join('')}</span><span class="tks">${{ red: '要處理', yel: '請確認', old: '留存', good: r.use ? '已填入' : '只供參考' }[lv]}</span></p>${r.note ? `<p class="tkn">${esc(r.note)}${sh !== false && sh !== undefined ? ` <button class="lk" type="button" data-tk="${i}" data-sh="">重選</button>` : ''}</p>` : ''}${r.l.map(y => `<p class="tkm ${y.done ? 'ok' : y.lv}"><span>${esc(y.t)}</span>${y.done ? '<i>已確認</i>' : y.pick ? `<span class="row"><button class="btn sm" type="button" data-tk="${i}" data-sh="-1.2">幫我補 −1.2 mm</button><button class="btn sm" type="button" data-tk="${i}" data-sh="0">已經 shift，照檔案</button></span>` : y.lv === 'yel' ? `<button class="btn sm" type="button" data-tk="${i}" data-okc="${y.code}">確認沒問題</button>` : ''}</p>`).join('')}</div>`; }).join('') + `<p class="tip">檔案裡的機器名稱是 ${esc(dev || '空白')}，分不出哪一台，這裡一律當成 L1。X、Y 剖面只供參考，不會填進表單。</p>`;
+      return `<div class="tk ${lv}"><p class="tkh"><b>${scanName(x)}</b><small>${esc(x.fy)}×${esc(x.fx)}　${esc(ymd(x.when).slice(0, 16))}</small><span class="tkv">${v.join('')}</span><span class="tks">${{ red: '要處理', yel: '請確認', old: '留存', good: r.use ? '已填入' : '只供參考' }[lv]}</span></p>${r.note ? `<p class="tkn">${esc(r.note)}${sh !== false && sh !== undefined ? ` <button class="lk" type="button" data-tk="${i}" data-sh="">重選</button>` : ''}</p>` : ''}${r.l.map(y => `<p class="tkm ${y.done ? 'ok' : y.lv}"><span>${esc(y.t)}</span>${y.done ? '<i>已確認</i>' : y.pick ? `<span class="row"><button class="btn sm" type="button" data-tk="${i}" data-sh="-1.2">幫我補 −1.2 mm</button><button class="btn sm" type="button" data-tk="${i}" data-sh="0">已經 shift，照檔案</button></span>` : y.lv === 'yel' ? `<button class="btn sm" type="button" data-tk="${i}" data-okc="${y.code}">確認沒問題</button>` : ''}</p>`).join('')}</div>`; }).join('') + `<p class="tip">檔案裡的機器名稱是 ${esc(dev || '空白')}${mk === 'L2Y' && /L2|synergy/i.test(dev) ? '' : `，分不出哪一台，這裡一律當成 ${mac()}`}。X、Y 剖面只供參考，不會填進表單。</p>`;
   }
   function tankPick(q) {
     const x = q.tk === '_' ? { id: '_' } : scans()[+q.tk]; if (!x) return; rep.tk = rep.tk || {}; const t = rep.tk[x.id] = rep.tk[x.id] || {};
@@ -587,7 +594,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
   const macOf = m => m.replace(/R$/, ''), isFix = m => /R$/.test(m);
   // 計算要用的資料：維修後和年度要扣掉自己設的基準，才比得出差多少；月報要知道上一份是哪天，好寫基準重做的說明
   function ctxOf(r) {
-    const own = Store.d.base[macOf(r.m)], c = { cals: cals(), base: isFix(r.m) || r.m === 'L1Y' ? Repair.strip(own, r.id) : own, own };
+    const own = Store.d.base[macOf(r.m)], c = { cals: cals(), base: isFix(r.m) || isY(r.m) ? Repair.strip(own, r.id) : own, own };
     if (r.m === 'L1' || r.m === 'L2') c.since = Object.values(Store.d.reports).filter(x => x.m === r.m && x.id !== r.id && !x.ext && x.date && x.date < r.date).map(x => x.date).sort().pop() || ''; return c;
   }
   const seg2 = (key, on) => `<span class="yn nb"><label><input type="radio" name="nb-${key}" data-nb="${key}" value=""${on ? '' : ' checked'}>只比較</label><label><input type="radio" name="nb-${key}" data-nb="${key}" value="1"${on ? ' checked' : ''}>設為新基準</label></span>`;
@@ -606,11 +613,12 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
   const doneOn = d => Object.values(Store.d.reports).filter(x => x.m === mk && !x.ext && x.date === d && (x.done || x.fin || !x.draft));     // 沒有暫存記號的舊月報也算做完
   // 新基準從哪天開始用：當天已經有做完的月報，就從隔天開始，免得改到那一份
   const startOf = () => { if (rep.from) return rep.from; if (!fx || !(rep.mo === rep.date || doneOn(rep.date).length)) return rep.date; const t = new Date(rep.date + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); };
-  const picks = () => (fx ? M.picks(rep, vm, Store.d.base[mk]) : mk === 'L1Y' ? yPicks() : []);
-  const yRows = () => [...L1Y.PH.map(e => ({ key: 'q.' + e, k: 'q_' + e, e, t: 'D100', was: num(vm.o['b.q_' + e]), now: num(rep.q[e]), d: 4, u: '' })), ...L1Y.EL.map(e => ({ key: 'rd.' + e, k: 'rd_' + e, e, t: 'R80 深度', was: num(rep.r80[e]), now: num((rep.tkm || {})[e]), d: 2, u: ' mm' }))].filter(x => ok(x.now));
+  const picks = () => (fx ? M.picks(rep, vm, Store.d.base[mk]) : isY(mk) ? yPicks() : []);
+  const yRows = () => (mk === 'L2Y' ? [...L2Y.PH.map(e => ({ key: 'q.' + e, k: 'q_' + e, e, t: 'Quality I', was: num(vm.o['b.q_' + e]), now: num(rep.q[e]), d: 4, u: '' })), ...L2Y.EL.map(e => ({ key: 'rd.' + e, k: 'rd_' + e, e, t: 'R80', was: num(vm.o['b.rd_' + e]), now: num(rep.r80[e]), d: 2, u: ' mm' }))].filter(x => ok(x.now)) : yRows1());
+  const yRows1 = () => [...L1Y.PH.map(e => ({ key: 'q.' + e, k: 'q_' + e, e, t: 'D100', was: num(vm.o['b.q_' + e]), now: num(rep.q[e]), d: 4, u: '' })), ...L1Y.EL.map(e => ({ key: 'rd.' + e, k: 'rd_' + e, e, t: 'R80 深度', was: num(rep.r80[e]), now: num((rep.tkm || {})[e]), d: 2, u: ' mm' }))].filter(x => ok(x.now));
   const yPicks = () => yRows().filter(x => (rep.nb || {})[x.key]).map(x => ({ k: x.k, v: Calc.rnd(x.now, x.d), old: ok(x.was) ? x.was : '' }));
   function paintCmp() {
-    if (mk === 'L1Y') { const y = $('#ynb'), l = yRows(); y.innerHTML = l.length ? `<table class="cmp"><thead><tr><th></th><th>項目</th><th>基準</th><th>這次</th><th>要不要換</th></tr></thead><tbody>${l.map(x => `<tr><th scope="row">${x.e}</th><td>${x.t}</td><td class="par">${fix(x.was, x.d) || '—'}</td><td><b>${fix(x.now, x.d)}</b></td><td class="pk">${seg2(x.key, (rep.nb || {})[x.key])}</td></tr>`).join('')}</tbody></table>` : '<p class="tip">填好 D100，或放入水箱檔，這裡就能選要不要設為新基準。</p>'; keepFocus(y); return; }
+    if (isY(mk)) { const y = $('#ynb'), l = yRows(); y.innerHTML = l.length ? `<table class="cmp"><thead><tr><th></th><th>項目</th><th>基準</th><th>這次</th><th>要不要換</th></tr></thead><tbody>${l.map(x => `<tr><th scope="row">${x.e}</th><td>${x.t}</td><td class="par">${fix(x.was, x.d) || '—'}</td><td><b>${fix(x.now, x.d)}</b></td><td class="pk">${seg2(x.key, (rep.nb || {})[x.key])}</td></tr>`).join('')}</tbody></table>` : '<p class="tip">填好 D100，或放入水箱檔，這裡就能選要不要設為新基準。</p>'; keepFocus(y); return; }
     if (!fx) return; const T = vm.cmp, box = $('#cmp'), on = k => !!rep.nb[k], bad = c => ok(c.d) && Math.abs(Calc.rnd(c.d, 2)) > c.lim;
     const sg = c => (ok(c.d) ? Calc.sgn(c.d, 2) : '—'), dp = c => M.BASE[c.k][1] ?? 2, hd2 = (g, t, sub) => `<h2><b>${t}</b><small>${sub}</small><button class="btn sm" type="button" data-nball="${g}">${T[g].every(x => on(x.key)) ? '全部只比較' : '全部設為新基準'}</button></h2>`;
     const wrap = (g, t, sub, head, rows, c = '') => (T[g] ? `<section class="pan">${hd2(g, t, sub)}<table class="cmp ${c}"><thead><tr><th>能量</th>${head.map(x => `<th>${x}</th>`).join('')}<th>這次要</th></tr></thead><tbody>${rows}</tbody></table></section>` : '');
@@ -637,7 +645,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
   /* ---------- 暫存、完成存檔 ---------- */
   const hm = t => { const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
   function paintStat() {
-    const t = $('#stat'), n = (fx || mk === 'L1Y') && rep.fin ? nbCount(rep) : 0; t.className = rep.fin ? 'fin' : rep.draft ? 'dr' : '';
+    const t = $('#stat'), n = (fx || isY(mk)) && rep.fin ? nbCount(rep) : 0; t.className = rep.fin ? 'fin' : rep.draft ? 'dr' : '';
     t.textContent = rep.fin ? `已完成${n ? `，換了 ${n} 個基準` : ''}` : rep.again ? '改過了，要再完成存檔' : rep.draft ? (rep.kept ? `暫存 ${hm(rep.kept)}` : '暫存中') : '';
     $$('[data-save=fin]').forEach(b => { b.classList.toggle('main', !!rep.draft); }); $$('[data-pdf=mo]').forEach(b => { b.hidden = fx; b.classList.toggle('main', !!rep.fin || !rep.draft); });
   }
@@ -646,7 +654,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
     $$('[data-save=draft]').forEach(b => { b.textContent = '已暫存'; clearTimeout(b.t); b.t = setTimeout(() => { b.textContent = '暫存'; }, 1800); });
   }
   function lacks() {                           // 還沒完成的地方，完成存檔和產生 PDF 共用
-    const { E, EL, SEC } = M, yr = mk === 'L1Y', l = [], b = pickBa(), go = SEC.filter(([s]) => vm.need[s].length).map(([s, a, t]) => `<li><button class="lk" type="button" data-sec="${s}">${esc(a)} ${esc(t)}：${vm.need[s].length} 格</button></li>`), dose = !fx || rep.sel.a1, tl = t => go.push(`<li><button class="lk" type="button" data-sec="tune">${esc(t)}</button></li>`);
+    const { E, EL, SEC } = M, yr = isY(mk), l = [], b = pickBa(), go = SEC.filter(([s]) => vm.need[s].length).map(([s, a, t]) => `<li><button class="lk" type="button" data-sec="${s}">${esc(a)} ${esc(t)}：${vm.need[s].length} 格</button></li>`), dose = !fx || rep.sel.a1, tl = t => go.push(`<li><button class="lk" type="button" data-sec="tune">${esc(t)}</button></li>`);
     Tune.miss(rep, vm.o).forEach(tl); if (asking()) tl(jumpText(jumps(rep, vm), rep) + '，是不是有調機？');
     if (dose && vm.tip.meter) l.push(vm.tip.meter); if (dose && vm.tip.chamber) l.push(vm.tip.chamber);
     EL.forEach(e => { const t = vm.tip['x.' + e]; if (t && !/合格$/.test(t) && (!fx || rep.sel.a6)) l.push(`A2-6 ${e}：${t}`); });
@@ -675,7 +683,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
   function showFiles(msg = []) {
     const { E, PH } = M, b = pickBa(), lf = lfPages(), w = [...msg], names = l => l.join('、'), mc = E.filter(e => mccOf(e)), L1 = mk === 'L1', PRO = L1 ? 'Varian' : 'L_A';
     $('#files').innerHTML = A.files.map((f, i) => { const n = k => f.pages.filter(p => p.kind === k).length;
-      return `<li><b>${n('ba') ? 'BeamAdjust' : n('mcc') ? (fx && mk === 'L1' ? (f.pages[0].ph ? '有假體' : '無假體') : '量測原檔') : n('tank') ? '水箱' : n('other') ? '其他附件' : '光照野報告'}</b><span class="grow">${esc(f.name)}，${[n('ba') && `平坦性 ${n('ba')} 頁`, n('lf') && `光照野 ${n('lf')} 頁`, n('mcc') && (fx ? `${f.pages[0].e}，原檔已留存` : `${f.pages[0].e}，自動畫一頁曲線`), n('tank') && `${f.pages[0].scans.map(x => `${x.e} ${x.type}`).join('、')}，原檔已留存`, n('other') && (mk === 'L1Y' ? `${f.pages[0].n} 頁，會接在最後` : `${f.pages[0].n} 頁，讀不到數字，會整份接在最後，請自己填表`)].filter(Boolean).join('、')}</span><button class="btn sm" type="button" data-rm="${i}">移除</button></li>`; }).join('') +
+      return `<li><b>${n('ba') ? 'BeamAdjust' : n('mcc') ? (fx && mk === 'L1' ? (f.pages[0].ph ? '有假體' : '無假體') : '量測原檔') : n('tank') ? '水箱' : n('other') ? '其他附件' : '光照野報告'}</b><span class="grow">${esc(f.name)}，${[n('ba') && `平坦性 ${n('ba')} 頁`, n('lf') && `光照野 ${n('lf')} 頁`, n('mcc') && (fx ? `${f.pages[0].e}，原檔已留存` : `${f.pages[0].e}，自動畫一頁曲線`), n('tank') && `${f.pages[0].scans.map(x => `${x.e} ${x.type}`).join('、')}，原檔已留存`, n('other') && (isY(mk) ? `${f.pages[0].n} 頁，會接在最後` : `${f.pages[0].n} 頁，讀不到數字，會整份接在最後，請自己填表`)].filter(Boolean).join('、')}</span><button class="btn sm" type="button" data-rm="${i}">移除</button></li>`; }).join('') +
       E.filter(e => b[e] && b[e].sets.length > 1).map(e => `<li><span class="grow">${e} 量了 ${b[e].sets.length} 次，用哪一次？</span><select class="pick" style="width:auto" data-pick="${e}" aria-label="${e} 用哪一次量測">${b[e].sets.map(s => `<option value="${esc(s.when)}"${s === b[e].cur ? ' selected' : ''}>${esc(s.when.slice(11, 16) || '沒有時間')}，平坦性 ${esc([s.X, s.Y].filter(Boolean).map(p => p.flat).join(' / '))}</option>`).join('')}</select></li>`).join('');
     const have = E.filter(e => b[e]);
     if (L1 && !fx && !have.length && mc.length && mc.length < E.length) w.push(`量測原檔少了 ${names(E.filter(e => !mc.includes(e)))}`);
@@ -700,7 +708,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
       if (p.date && p.date !== rep.date) w.push(`光照野報告的日期是 ${ymd(p.date)}，跟檢查日期不同`);
     });
     if (lf.length) { const lost = (L1 ? M.LF : PH).filter(e => !lf.some(p => p.e[e])); if (lost.length) w.push(`光照野報告少了 ${names(lost)}`); }
-    if (mk === 'L1Y') { const o = tankOpen(); if (o.length) w.push(`水箱檔有 ${o.length} 個提醒，請到「深度劑量」看`); paintTank(); }
+    if (isY(mk)) { const o = tankOpen(); if (o.length) w.push(`水箱檔有 ${o.length} 個提醒，請到「深度劑量」看`); paintTank(); }
     $('#fmsg').innerHTML = w.map(t => `<p class="warn">${esc(t)}。</p>`).join('');
     const n = A.files.length, fb = $('#fbtn'); fb.textContent = `附件${n ? ' ' + n : ''}${w.length ? '，要注意' : ''}`; fb.classList.toggle('hot', !!w.length); $('#who').classList.toggle('hot', !!w.length); if (msg.length) panel(true);
   }
@@ -748,7 +756,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
       return `<tr${now ? '' : ' style="color:var(--mute)"'}><td class="w">${x.kind === 'meter' ? '靜電計' : '游離腔'}</td><td>${esc(nick(x.sn))}${esc(x.model)} ${esc(x.sn)}</td><td>${QN[x.q]}</td><td>${esc(ymd(x.date))}</td><td><b>${esc(fix(num(x.v), x.q === 'pelec' ? 4 : 3))}</b></td><td class="w">${x.q === 'nk' ? `${AI} ${esc(x.aion)}，${NG} <b>${fix(Calc.ngas(num(x.v), num(x.aion)), 3)}</b>` : x.q === 'pelec' ? esc([x.rng, x.other].filter(Boolean).join('；')) : ''}</td><td class="w">${esc(x.report || '')}</td><td class="w"><button class="del" type="button" data-delcal="${esc(x.id)}">刪除</button></td></tr>`; };
     const inst = [...new Map(c.map(x => [x.sn, x])).values()].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'meter' ? -1 : 1));
     const log = [];
-    [['L1', BASES.L1], ['L2', BASES.L2], ['L1Y', BASES.L1Y]].forEach(([d, B]) => Object.keys(B).forEach(k => ((Store.d.base[d] || {})[k] || []).forEach(x => { if (x.at) log.push({ ...x, n: B[k][0] }); })));
+    [['L1', BASES.L1], ['L2', BASES.L2], ['L1Y', BASES.L1Y], ['L2Y', BASES.L2Y]].forEach(([d, B]) => Object.keys(B).forEach(k => ((Store.d.base[d] || {})[k] || []).forEach(x => { if (x.at) log.push({ ...x, n: B[k][0] }); })));
     log.sort((a, b) => b.at - a.at);
     const o = org(), f = (k, t, x = '') => `<label class="fd">${t}<input data-org="${k}" id="org-${k}" autocomplete="off" ${x}></label>`;
     $('#v-calibration').innerHTML = `
@@ -859,7 +867,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
         M.E.forEach(e => { const c = mccOf(e); if (!b[e] && c) at.push({ draw: MCC.page(c, c.file, `${mk}　${ymd(rep.date)}`) }); if (b[e]) ['X', 'Y'].forEach(a => { const p = b[e].cur[a]; if (p) at.push({ bytes: A.files[p.fi].bytes, pages: [p.i] }); }); });
         lfPages().forEach(p => at.push({ bytes: A.files[p.fi].bytes, pages: [p.i] }));
         others().forEach(f => at.push({ bytes: f.bytes, pages: Array.from({ length: f.pages[0].n }, (_, i) => i) }));
-        r = await PdfOut.monthly(rep, vm, org(), en, group(at)); name = `${rep.date.slice(2).replace(/-/g, '')}_${mk === 'L1Y' ? 'L1_annual' : mk + '_monthly'}.pdf`;
+        r = await PdfOut.monthly(rep, vm, org(), en, group(at)); name = `${rep.date.slice(2).replace(/-/g, '')}_${isY(mk) ? mac() + '_annual' : mk + '_monthly'}.pdf`;
       } else { r = await PdfOut.point(Object.keys(pd.same || {}).length ? { ...pd, memo: [pd.memo, '讀數穩定，重複讀數沿用前一次數值。'].filter(Boolean).join(' ') } : pd, pv, org(), en); name = `PointDose_${pd.m}_${pd.date.replace(/-/g, '')}${pd.plan ? '_' + pd.plan.replace(/[^\w\u4e00-\u9fff-]+/g, '_') : ''}.pdf`; }
       made = { k, name, bytes: r.bytes }; await preview(r);
       if (r.lost.length) alertBox('有字印不出來', `字型裡沒有這些字：${r.lost.join('、')}，PDF 上會印成〓。`);
@@ -935,7 +943,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
     const now = today(), R = every(), P = pd && (pd.pid || pd.beams.some(b => b.r.some(x => !bare(x)))), Y = plans(), hot = Y.filter(y => y.hot);
     const card = m => { const o = R.filter(r => r.m === m && r.date.slice(0, 7) === now.slice(0, 7))[0], s = o && state(o);
       return `<button type="button" class="card" data-go="${m}" data-id="${o ? esc(o.id) : ''}"><b>${nameOf(m)}</b><span class="${s ? s.cls : ''}">${s ? s.t : '這個月還沒做'}</span><i class="pbar"><i style="width:${s ? s.pct : 0}%"></i></i><small>${o ? esc(ymd(o.date)) : ''}</small><em>${o ? (s.pct === 100 ? '打開' : '繼續填') : '開始'}</em></button>`; };
-    const yr = y => `<li><b>${YR[y.m]}</b><span class="ls">${y.last ? `上次 ${ymd(y.last.date)}` : '沒有紀錄'}</span><label>預計 <input type="month" data-plan="${y.m}" value="${y.due}" aria-label="${YR[y.m]} 預計月份"></label><span class="gp${y.hot ? ' hot' : ''}">${y.open ? y.ot : y.t}</span>${y.m === 'L2Y' ? '<i class="nof">表單還沒放</i>' : `<button class="btn sm" type="button" data-go="${y.m}" data-id="${y.open ? esc(y.open.id) : 'new'}">${y.open ? '繼續填' : '開始'}</button>`}</li>`;
+    const yr = y => `<li><b>${YR[y.m]}</b><span class="ls">${y.last ? `上次 ${ymd(y.last.date)}` : '沒有紀錄'}</span><label>預計 <input type="month" data-plan="${y.m}" value="${y.due}" aria-label="${YR[y.m]} 預計月份"></label><span class="gp${y.hot ? ' hot' : ''}">${y.open ? y.ot : y.t}</span><button class="btn sm" type="button" data-go="${y.m}" data-id="${y.open ? esc(y.open.id) : 'new'}">${y.open ? '繼續填' : '開始'}</button></li>`;
     const L = R.filter(r => !flt || (CT[r.m] ? CT[r.m].grp : r.m.slice(0, 2)) === flt), li = r => { const s = state(r); return `<li><button type="button" data-go="${r.m}" data-id="${esc(r.id)}"><b>${esc(ymd(r.date) || '沒有日期')}</b><span>${nameOf(r.m, r)}</span><span class="${s.cls}">${s.t}</span></button>${r.pdf ? `<button type="button" class="btn sm" data-getpdf="${esc(r.id)}"${stale(r) ? ' title="這份 PDF 之後，報告有再改過"' : ''}>PDF${stale(r) ? '（舊）' : ''}</button>` : '<i></i>'}${r.ext ? `<button type="button" class="del" data-delext="${esc(r.id)}">刪除</button>` : ''}</li>`; };
     $('#v-home').innerHTML = `<div class="row mon"><h2>${now.slice(0, 4)} 年 ${+now.slice(5, 7)} 月</h2><button class="btn sm" id="help" type="button">使用說明</button></div>${hot.length ? `<p class="warn due">${hot.map(y => `<b>${YR[y.m]}</b> 預計 ${ymT(y.due)}，${y.t}`).join('　')}</p>` : ''}
       <div class="cards">${['L1', 'L2', 'CTM', 'BM'].map(card).join('')}</div>
@@ -1020,12 +1028,12 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
   function exportXls() {
     const keep = rk, S = [], v0 = x => (x === undefined || x === null || String(x).trim() === '' ? '' : /^[-+]?\d*\.?\d+$/.test(String(x).trim()) ? Number(x) : String(x));
     try {
-      ['L1', 'L2', 'L1Y', 'L1R', 'L2R'].forEach(k => {
+      ['L1', 'L2', 'L1Y', 'L2Y', 'L1R', 'L2R'].forEach(k => {
         const R = every().filter(r => r.m === k && !r.ext).reverse().map(full); if (!R.length) return; kindTo(k);
         const V = R.map(calc), head = n => ['h', n, ...R.map(r => ymd(r.date))], pad = R.map(() => ''), who = [['s', '基本資料', ...pad], ['d', '檢查人員', ...R.map(r => r.insp || '')], ['d', '覆核人員', ...R.map(r => r.rev || '')], ['d', '總評', ...V.map(v => ({ pass: '合格', fail: '不合格' }[v.total] || `還有 ${v.left} 格`))]];
         const res = [head('結果'), ...who]; histRows().forEach(([t, rows]) => { res.push(['s', t, ...pad]); rows.forEach(([n, f, d]) => res.push(['d', n, ...R.map((r, i) => { const x = f(r, V[i]); return typeof x === 'number' ? (ok(x) ? Number(d === undefined ? x : x.toFixed(d)) : '') : v0(x); })])); });
         S.push({ name: `${NAME[k]} 結果`, w: [30, 14], fix: 1, rows: res });
-        const box = document.createElement('div'); box.innerHTML = (fx ? fixHtml() : '') + { L1: l1Html, L2: l2Html, L1Y: l1yHtml }[mk]().join('');
+        const box = document.createElement('div'); box.innerHTML = (fx ? fixHtml() : '') + { L1: l1Html, L2: l2Html, L1Y: l1yHtml, L2Y: l2yHtml }[mk]().join('');
         const raw = [head('讀數')], done = new Set(['insp', 'rev', 'date']), G = [];
         $$('[data-f]', box).forEach(x => { const f = x.dataset.f; if (done.has(f)) return; done.add(f);
           const h = x.closest('section'), sg = x.closest('tbody') && x.closest('tbody').querySelector('.seg b'), ttl = [h && h.querySelector('h2>b') ? h.querySelector('h2>b').textContent : '', sg ? sg.textContent : ''].filter(Boolean).join('　') || (/^(meter|chamber|T|P|Pu)$/.test(f) ? '儀器與溫壓' : /^fs\./.test(f) ? '平坦性與對稱性' : '其他'), ln = x.closest('.line'), lb = x.closest('label.fd');
@@ -1043,7 +1051,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
       });
       kindTo(keep); const QT = { ndw: 'ND,W', nk: 'NK', pelec: 'Pelec' };
       S.push({ name: '校正紀錄', w: [10, 18, 14, 10, 14, 12, 14, 26], rows: [['h', '種類', '型號', '序號', '係數', '校正日期', '數值', 'Aion', '報告編號'], ...cals().sort((a, b) => (a.kind + a.sn + a.q + a.date < b.kind + b.sn + b.q + b.date ? -1 : 1)).map(c => ['t', c.kind === 'meter' ? '靜電計' : '游離腔', c.model, String(c.sn), QT[c.q] || c.q, ymd(c.date), v0(c.v), v0(c.aion), c.report || ''])] });
-      const B = []; ['L1', 'L2', 'L1Y'].forEach(k => Object.keys(BASES[k]).forEach(b => ((Store.d.base[k] || {})[b] || []).forEach(x => { if (x.at) B.push(['t', NAME[k].slice(0, 2) + (k === 'L1Y' ? ' 年度' : ''), BASES[k][b][0].replace(/<[^>]+>/g, ''), ymd(x.from), v0(x.old), v0(x.v), [x.src && `${ymd(x.day)} ${x.src}`, x.why].filter(Boolean).join('，')]); })));
+      const B = []; ['L1', 'L2', 'L1Y', 'L2Y'].forEach(k => Object.keys(BASES[k]).forEach(b => ((Store.d.base[k] || {})[b] || []).forEach(x => { if (x.at) B.push(['t', NAME[k].slice(0, 2) + (isY(k) ? ' 年度' : ''), BASES[k][b][0].replace(/<[^>]+>/g, ''), ymd(x.from), v0(x.old), v0(x.v), [x.src && `${ymd(x.day)} ${x.src}`, x.why].filter(Boolean).join('，')]); })));
       if (B.length) S.push({ name: '基準值異動', w: [12, 34, 14, 12, 12, 40], rows: [['h', '機器', '項目', '開始使用', '原本', '改成', '原因'], ...B] });
     } finally { kindTo(keep); }
     return Excel.build(S);
@@ -1058,14 +1066,14 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
   }
 
   /* ================= 換頁與事件 ================= */
-  const mon = () => ['l1', 'l2', 'l1y', 'l1r', 'l2r'].includes(tab);
+  const mon = () => ['l1', 'l2', 'l1y', 'l2y', 'l1r', 'l2r'].includes(tab);
   function show(t) {
-    tab = ['l1', 'l2', 'l1y', 'l1r', 'l2r', 'pointdose', 'dose', 'calibration'].includes(t) ? t : 'home'; document.body.dataset.tab = mon() ? 'fill' : tab; scrollTo(0, 0);
+    tab = ['l1', 'l2', 'l1y', 'l2y', 'l1r', 'l2r', 'pointdose', 'dose', 'calibration'].includes(t) ? t : 'home'; document.body.dataset.tab = mon() ? 'fill' : tab; scrollTo(0, 0);
     $('#v-month').hidden = !mon(); ['home', 'pointdose', 'dose', 'calibration'].forEach(k => { $('#v-' + k).hidden = k !== tab; });
     $('#meta').classList.remove('open'); $('#who').setAttribute('aria-expanded', false); if (rep) saveNow(); const w = want; want = null;
     if (mon() && (w || rk !== tab.toUpperCase() || !rep)) {
       kindTo(tab.toUpperCase()); Store.ls.set('mk', rk);
-      $('#v-month').dataset.m = mk; $('#v-month').dataset.fix = fx ? 1 : ''; $('#inspbox').innerHTML = mk === 'L1Y' ? '<input data-f="insp" id="m-insp" list="p-insp" autocomplete="off" aria-label="檢查人員">' : '<select data-f="insp" id="m-insp" aria-label="檢查人員"></select>'; more = false; $('#v-month').dataset.form = rk; panel(false); $('#file').accept = mk !== 'L2' ? '.pdf,.mcc' : 'application/pdf,.pdf';
+      $('#v-month').dataset.m = mk; $('#v-month').dataset.fix = fx ? 1 : ''; $('#inspbox').innerHTML = isY(mk) ? '<input data-f="insp" id="m-insp" list="p-insp" autocomplete="off" aria-label="檢查人員">' : '<select data-f="insp" id="m-insp" aria-label="檢查人員"></select>'; more = false; $('#v-month').dataset.form = rk; panel(false); $('#file').accept = mk !== 'L2' ? '.pdf,.mcc' : 'application/pdf,.pdf';
       if (w) { openRep(w.id); if (w.set) { Object.assign(rep, w.set); load($('#v-month'), rep); paintMo(); listReps(); pullMonth(); } } else if (last[rk] && Store.d.reports[last[rk]]) openRep(last[rk]); else first();
     }
     $$('.bar nav a').forEach(a => { if (a.hash === '#' + (tab === 'home' ? '' : tab) || (tab === 'home' && a.hash === '#home')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
@@ -1127,7 +1135,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
     else if (q.tna) { const l = jumps(rep, vm); Tune.open(rep, M.E).on = q.tna; if (q.tna === 'Y') { tuneWho(); l.forEach(x => tuneTick('out.' + x.e, true, 1)); } load($('#v-month'), rep); touch(); }
     else if (x.id === 'tnadd') { rep.note = Tune.join(Tune.text(rep, vm.o), rep.note); touch(); }
     else if (q.nball) { const l = vm.cmp[q.nball], on = l.every(r => rep.nb[r.key]); l.forEach(r => { if (on) delete rep.nb[r.key]; else rep.nb[r.key] = 1; }); touch(); }
-    else if (x.id === 'mkfix') { saveNow(); const d = rep.date; want = { id: undefined, set: { kind: 'cal', date: d, why: '' } }; location.hash = 'l1r'; }
+    else if (x.id === 'mkfix') { saveNow(); const d = rep.date; want = { id: undefined, set: { kind: 'cal', date: d, why: '' } }; location.hash = mac().toLowerCase() + 'r'; }
     else if (x.id === 'fbtn') panel($('#drop').hidden);
     else if (x.id === 'who') { const on = $('#meta').classList.toggle('open'); x.setAttribute('aria-expanded', on); }
     else if (x.id === 'rnew') { saveNow(); newRep(); }
