@@ -254,13 +254,13 @@ input[data-set="bm_mach"],input[data-set="bn_mach"]{width:40mm}
 input::placeholder{color:#9a9a86;opacity:1}
 #gate{position:fixed;inset:0;z-index:50;background:var(--page);display:grid;place-items:center;padding:20px}.locked{overflow:hidden}
 .gbox{width:min(360px,100%);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:26px 22px;display:grid;gap:14px;text-align:center}.gbox h1{font-size:20px}.gbox p{overflow-wrap:anywhere}.btn.big{min-height:46px;font-size:16px}
-@media(min-width:1100px){body{padding-left:150px}.bar{position:fixed;inset:0 auto 0 0;width:150px;height:auto;flex-direction:column;align-items:stretch;padding:14px 0;gap:8px;z-index:11}.bar h1{padding:0 16px;font-size:16px}.bar nav{flex-direction:column;height:auto;overflow-y:auto}.bar nav a{height:36px;padding:0 16px;border-left:3px solid transparent}.bar nav a[aria-current]{border-left-color:#fff;box-shadow:none;background:rgb(255 255 255/.12)}.bar nav i{display:block;font-style:normal;font-size:12px;color:#8fa6bf;padding:10px 16px 3px}.bar nav .set{margin-top:auto}#sync{padding:0 16px;white-space:normal}}
+@media(min-width:1100px){body{padding-left:150px}.bar{position:fixed;inset:0 auto 0 0;width:150px;height:auto;flex-direction:column;align-items:stretch;padding:14px 0;gap:8px;z-index:11}.bar h1{padding:0 16px;font-size:16px}.bar nav{flex-direction:column;height:auto;overflow-y:auto}.bar nav a{height:36px;padding:0 16px;border-left:3px solid transparent}.bar nav a[aria-current]{border-left-color:var(--g,#fff);box-shadow:none;background:rgb(255 255 255/.12)}.bar nav i{display:block;font-style:normal;font-size:12px;color:#8fa6bf;padding:10px 16px 3px}.bar nav .set{margin-top:auto}#sync{padding:0 16px;white-space:normal;font-size:11px;color:#8fa6bf}#sync.bad{font-size:13.5px;font-weight:700;color:#fff}.bar nav i{font-weight:700}.bar nav .g-m{--g:#8ecbff}.bar nav .g-y{--g:#ffd479}.bar nav .g-r{--g:#ff9b9b}.bar nav :is(.g-m,.g-y,.g-r){color:var(--g)}.bar nav a[aria-current]{color:#fff}}
 @media(max-width:900px){.hg{columns:1}.bar{display:none}.back{display:inline-block;font-size:26px;line-height:1;text-decoration:none;color:var(--ink);padding:0 8px 4px 0}.tool{font-size:16px;gap:10px}.tool .btn,.tool select,.sw button{font-size:16px;min-height:42px;height:auto}}
 @media print{input::placeholder{color:transparent!important}.bar,.tool,#sync2,#hist,#gate{display:none!important}body{padding:0!important}#form[hidden]{display:block!important}}
 </style>
 </head>
 <body>
-<header class="bar"><h1>加速器 QA</h1><nav aria-label="頁面"><a href="./#home">首頁</a><i>月報</i><a href="./#l1">L1 月報</a><a href="./#l2">L2 月報</a><a href="#CTM" data-m="CTM">CT 月保</a><a href="#BM" data-m="BM">Brachy 月保</a><i>年度</i><a href="./#l1y">L1 年度</a><a href="./#l2y">L2 年度</a><a href="#CTY" data-m="CTY">CT 年保</a><a href="#BY" data-m="BY">Brachy 年保</a><i>維修後</i><a href="./#l1r">L1 檢測</a><a href="./#l2r">L2 檢測</a><i>其他</i><a href="./#pointdose">Point dose</a><a href="./#dose">劑量依據</a><a href="./#calibration" class="set">校正與設定</a></nav><p id="sync" role="status">連線中…</p></header>
+<header class="bar"><h1>加速器 QA</h1><nav aria-label="頁面"><a href="./#home">首頁</a><i class="g-m">月報</i><a class="g-m" href="./#l1">L1 月報</a><a class="g-m" href="./#l2">L2 月報</a><a class="g-m" href="#CTM" data-m="CTM">CT 月保</a><a class="g-m" href="#BM" data-m="BM">Brachy 月保</a><i class="g-y">年度</i><a class="g-y" href="./#l1y">L1 年度</a><a class="g-y" href="./#l2y">L2 年度</a><a class="g-y" href="#CTY" data-m="CTY">CT 年保</a><a class="g-y" href="#BY" data-m="BY">Brachy 年保</a><i class="g-r">維修後</i><a class="g-r" href="./#l1r">L1 檢測</a><a class="g-r" href="./#l2r">L2 檢測</a><i>其他</i><a href="./#pointdose">Point dose</a><a href="./#dose">劑量依據</a><a href="./#calibration" class="set">校正與設定</a></nav><p id="sync" role="status">連線中…</p></header>
 <div class="tool">
  <a class="back" href="./#home" aria-label="回首頁">‹</a><b id="ttl"></b><select id="rlist" aria-label="選報告"></select>
  <button class="btn ic" id="rnew" type="button">開新的</button><button class="btn ic" id="rdel" type="button">刪除</button>
@@ -531,6 +531,6 @@ input::placeholder{color:#9a9a86;opacity:1}
 <script src="js/cloud.js?v=4"></script>
 <script src="js/ctdef.js?v=4"></script>
 <script src="js/store.js?v=4"></script>
-<script src="js/ct.js?v=5"></script>
+<script src="js/ct.js?v=6"></script>
 </body>
 </html>

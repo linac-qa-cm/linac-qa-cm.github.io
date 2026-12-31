@@ -1261,7 +1261,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
         else if (s && !changed && (s.at || 0) > (rep.at || 0)) { rep = merge(M.blank(rep.id, ''), s); if (mon()) { load($('#v-month'), rep); paintMo(); } }   // 另一台筆電改的
         listReps(); if (tab === 'home') drawHome();
       } else if (!dlg.open || c === 'conf') { if (!(tab === 'calibration' && document.activeElement && document.activeElement.dataset.org)) refresh(); }
-    }, m => { const bad = $('#sync2'); bad.hidden = !['slow', 'local', 'error'].includes(m); $('#sync').textContent = bad.textContent = { cloud: '已存到雲端', saving: '儲存中…', slow: '還連不上雲端，先存在這台電腦', local: '沒有連上雲端，只存在這台電腦', error: '雲端存檔失敗，先存在這台電腦' }[m] || '連線中…'; });
+    }, m => { const bad = $('#sync2'); bad.hidden = !['slow', 'local', 'error'].includes(m); $('#sync').classList.toggle('bad', !bad.hidden); $('#sync').textContent = bad.textContent = { cloud: '已存到雲端', saving: '儲存中…', slow: '還連不上雲端，先存在這台電腦', local: '沒有連上雲端，只存在這台電腦', error: '雲端存檔失敗，先存在這台電腦' }[m] || '連線中…'; });
     if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { DL = d; }, () => {});
   }
   const hot = window.claude && window.claude.hot;

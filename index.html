@@ -212,7 +212,7 @@ summary{cursor:pointer;color:var(--link);padding:6px 0 2px;font-size:13px}
 .gear{display:none;color:#fff;text-decoration:none}
 /* 筆電：選單放左邊 */
 .bar nav i{display:none}
-@media(min-width:1100px){body{padding-left:150px}.bar{position:fixed;inset:0 auto 0 0;width:150px;height:auto;flex-direction:column;align-items:stretch;padding:14px 0;gap:10px}.bar h1{padding:0 16px;font-size:16px}.bar nav{flex-direction:column;height:auto}.bar nav{overflow-y:auto}.bar nav i{display:block;font-size:12px;color:#8fa6bf;padding:10px 16px 3px}.bar nav a{height:36px;padding:0 16px;border:0;border-left:3px solid transparent}.bar nav a[aria-current]{border-left-color:#fff;background:rgb(255 255 255/.12)}.bar nav a[href="#calibration"]{margin-top:auto}#sync{padding:0 16px;white-space:normal}}
+@media(min-width:1100px){body{padding-left:150px}.bar{position:fixed;inset:0 auto 0 0;width:150px;height:auto;flex-direction:column;align-items:stretch;padding:14px 0;gap:10px}.bar h1{padding:0 16px;font-size:16px}.bar nav{flex-direction:column;height:auto}.bar nav{overflow-y:auto}.bar nav i{display:block;font-size:12px;color:#8fa6bf;padding:10px 16px 3px}.bar nav a{height:36px;padding:0 16px;border:0;border-left:3px solid transparent}.bar nav a[aria-current]{border-left-color:var(--g,#fff);background:rgb(255 255 255/.12)}.bar nav a[href="#calibration"]{margin-top:auto}#sync{padding:0 16px;white-space:normal;font-size:11px;color:#8fa6bf}#sync.bad{font-size:13.5px;font-weight:700;color:#fff}.bar nav i{font-weight:700}.bar nav .g-m{--g:#8ecbff}.bar nav .g-y{--g:#ffd479}.bar nav .g-r{--g:#ff9b9b}.bar nav :is(.g-m,.g-y,.g-r){color:var(--g)}.bar nav a[aria-current]{color:#fff}}
 @media(pointer:coarse){.reps li>button:first-child{min-height:48px}.chips button{min-height:36px}.card em{line-height:42px}}
 
 /* 暫存、完成存檔 */
@@ -295,7 +295,7 @@ tr.pt{background:light-dark(#eef5fd,#15243a)}tr.el{background:light-dark(#fdf2e3
 <header class="bar">
   <h1>加速器 QA</h1>
   <nav aria-label="頁面">
-    <a href="#home">首頁</a><i>月報</i><a href="#l1">L1 月報</a><a href="#l2">L2 月報</a><a href="ct.html#CTM">CT 月保</a><a href="ct.html#BM">Brachy 月保</a><i>年度</i><a href="#l1y">L1 年度</a><a href="#l2y">L2 年度</a><a href="ct.html#CTY">CT 年保</a><a href="ct.html#BY">Brachy 年保</a><i>維修後</i><a href="#l1r">L1 檢測</a><a href="#l2r">L2 檢測</a><i>其他</i><a href="#pointdose">Point dose</a><a href="#dose">劑量依據</a><a href="#calibration">校正與設定</a>
+    <a href="#home">首頁</a><i class="g-m">月報</i><a class="g-m" href="#l1">L1 月報</a><a class="g-m" href="#l2">L2 月報</a><a class="g-m" href="ct.html#CTM">CT 月保</a><a class="g-m" href="ct.html#BM">Brachy 月保</a><i class="g-y">年度</i><a class="g-y" href="#l1y">L1 年度</a><a class="g-y" href="#l2y">L2 年度</a><a class="g-y" href="ct.html#CTY">CT 年保</a><a class="g-y" href="ct.html#BY">Brachy 年保</a><i class="g-r">維修後</i><a class="g-r" href="#l1r">L1 檢測</a><a class="g-r" href="#l2r">L2 檢測</a><i>其他</i><a href="#pointdose">Point dose</a><a href="#dose">劑量依據</a><a href="#calibration">校正與設定</a>
   </nav>
   <p id="sync" role="status">連線中…</p>
   <a class="gear" href="#calibration">設定</a>
@@ -362,6 +362,6 @@ tr.pt{background:light-dark(#eef5fd,#15243a)}tr.el{background:light-dark(#fdf2e3
 <script src="js/excel.js?v=4"></script>
 <script src="js/store.js?v=4"></script>
 <script src="js/l2yview.js?v=3"></script>
-<script src="js/app.js?v=16"></script>
+<script src="js/app.js?v=17"></script>
 </body>
 </html>

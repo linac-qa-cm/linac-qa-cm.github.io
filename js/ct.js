@@ -550,7 +550,7 @@ Store.start(c=>{
   if(!rep||(first1&&Store.cloud&&!changed)){ if(Store.cloud&&first1&&H0) history.replaceState(null,"",H0); first1=!Store.cloud; rep=null; route(); return; }
   const s=Store.d.reports[rep.id]; if(s&&!changed&&(s.at||0)>(rep.at||0)){ rep=copy(s); eng().load(rep); attLoad(rep); }   // 別台電腦改的
   head();
-},m=>{ const bad=["slow","local","error"].includes(m), t={cloud:"已存到雲端",saving:"儲存中…",slow:"還連不上雲端，先存在這台電腦",local:"沒有連上雲端，只存在這台電腦",error:"雲端存檔失敗，先存在這台電腦"}[m]||"連線中…"; $("sync").textContent=t; $("sync2").textContent=t; $("sync2").hidden=!bad; });
+},m=>{ const bad=["slow","local","error"].includes(m), t={cloud:"已存到雲端",saving:"儲存中…",slow:"還連不上雲端，先存在這台電腦",local:"沒有連上雲端，只存在這台電腦",error:"雲端存檔失敗，先存在這台電腦"}[m]||"連線中…"; $("sync").textContent=t; $("sync2").textContent=t; $("sync2").hidden=!bad; $("sync").classList.toggle("bad",bad); });
 addEventListener("load",()=>{ fitCells(); if(document.fonts&&document.fonts.ready) document.fonts.ready.then(fitCells); });
 if(screen.width<820) document.querySelector("meta[name=viewport]").content="width=840,initial-scale="+(screen.width/840).toFixed(3);
 })();
