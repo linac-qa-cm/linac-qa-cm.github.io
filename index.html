@@ -48,7 +48,7 @@ main{max-width:1240px;margin:0 auto;padding:10px 14px 60px}
 #meta label{display:flex;align-items:center;gap:2px}
 #meta select{background:none;border-color:transparent;border-bottom-color:var(--rule);border-radius:0;font-weight:400;font-size:14px;color:var(--ink);padding:0 2px}
 #meta input{color:var(--ink);font-size:14px;width:84px;border-bottom:1px solid var(--rule);border-radius:0}
-#meta input[type=date]{width:128px}[data-m=L1Y] #m-insp{width:158px}
+#meta input[type=date]{width:128px}[data-m$=Y] #m-insp{width:158px}
 #meta input:hover{background:var(--bg)}
 #total{font-size:14px;font-weight:700;padding:3px 10px;border-radius:12px;background:var(--bg);color:var(--mute);white-space:nowrap}
 #total.pass{color:#fff;background:light-dark(#157044,#1d6b45)}#total.fail{color:#fff;background:light-dark(#b3201f,#94302d)}
@@ -169,7 +169,7 @@ summary{cursor:pointer;color:var(--link);padding:6px 0 2px;font-size:13px}
 #files{list-style:none;padding:0;max-height:180px;overflow-y:auto}
 #files li{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;padding:3px 0}
 #files .grow{overflow-wrap:anywhere}
-#v-month:not([data-m=L1]) .only1,#v-month[data-m=L1Y] .onlym,#v-month:not([data-m=L1Y]) .onlyy{display:none}
+#v-month:not([data-m=L1]) .only1,#v-month[data-m$=Y] .onlym,#v-month:not([data-m$=Y]) .onlyy{display:none}
 
 /* Point dose */
 .pan.res{display:flex;flex-wrap:wrap;gap:4px 22px;align-items:baseline}
@@ -253,7 +253,7 @@ html{scroll-padding-top:46px}
 .cards,.links{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.yrs li{grid-template-columns:1fr auto;gap:4px 8px;padding:9px 0}.yrs .ls,.yrs .gp{text-align:right}.yrs li>.btn,.yrs li>.nof{grid-column:1/-1}.yrs input{height:36px;font-size:16px;width:168px}.dz .hw{display:none}.card{padding:12px}.reps li{grid-template-columns:minmax(0,1fr) auto}.reps li>i{display:none}.reps li>button:first-child{grid-template-columns:86px 84px 1fr;gap:6px;font-size:13.5px}
 main{padding:8px 8px 60px}
 .top{gap:6px;flex-wrap:wrap}#v-month .top>.grow{display:block}.top .btn.main{margin-left:auto}tr.seg small{display:block!important;font-size:12px;margin-top:1px}.pan h2{flex-wrap:wrap}.pan h2>b{flex:1 1 36%}.pan h2 small{order:9;flex:1 0 100%}small output{font-size:inherit!important}td input{width:calc(100% - 4px);padding:0}.tight col:first-child{width:42px!important}.tight col.o{width:42px}.tight td output,.tight .bs{font-size:14px;padding:0}.tight tbody th{padding-right:0;font-size:12.5px}#steps b:not(.sh){display:none}#steps .sh{display:inline}#who{display:block;padding:3px 10px}#ttl{font-size:15px}#total{padding:3px 8px;font-size:13px}#rlist{max-width:128px}#rlist,#total{flex:none}.pdfd{display:none}.pdfm{display:block;flex:1 0 100%!important}.acts{grid-column:1/-1;gap:8px;flex-wrap:wrap}.acts .btn{flex:1;border-color:var(--rule)}
-#meta{display:none;order:9;flex:1 0 100%;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:8px 10px;gap:8px}#meta.open{display:grid;grid-template-columns:1.35fr 1fr 1fr}#meta label{display:grid}#meta input,#meta input[type=date],[data-m=L1Y] #m-insp{width:100%;height:36px;padding:0 2px}
+#meta{display:none;order:9;flex:1 0 100%;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:8px 10px;gap:8px}#meta.open{display:grid;grid-template-columns:1.35fr 1fr 1fr}#meta label{display:grid}#meta input,#meta input[type=date],[data-m$=Y] #m-insp{width:100%;height:36px;padding:0 2px}
 #steps{margin:0 -8px 8px;padding:0 4px}#steps button{flex:1 0 auto;justify-content:center;padding:0 5px;gap:3px;font-size:14px}#steps span{min-width:16px;padding:0 4px}#steps .pass span{min-width:0;padding:0}
 .pan{padding:8px;margin-bottom:8px;border-radius:6px}.pan.bare{padding:4px 2px 0}
 .kit{grid-template-columns:repeat(6,1fr)}.kit>.k2{grid-column:span 3}.kit>*{grid-column:span 2}.kit>:nth-child(4){grid-column:span 3}.kit>:nth-child(5){grid-column:span 1}.ctp{font-size:15px}
@@ -286,14 +286,16 @@ tr.pt{background:light-dark(#eef5fd,#15243a)}tr.el{background:light-dark(#fdf2e3
 .tn{display:inline-block;font-size:12px;font-weight:700;line-height:1.35;padding:1px 6px;border-radius:4px;background:var(--line);color:var(--ink)}.tn.t1{background:light-dark(#fdeedb,#3f2f16);color:light-dark(#8a4b00,#ffc56b)}.tn.t2{background:light-dark(#e7e4fb,#2e2a52);color:light-dark(#463d9e,#bdb6ff)}.tn.t3{background:var(--soft);color:var(--mute);box-shadow:inset 0 0 0 1px var(--line)}.tn.t4{background:none;color:var(--warn);box-shadow:inset 0 0 0 1px var(--warn)}
 .ht .tnr0 td,.ht .tnr0 th{padding:3px 1px;vertical-align:top}.ht .tnr0 .tn{font-size:11.5px;padding:1px 3px;margin-bottom:2px}
 .tnl{list-style:none;padding:0;margin:0}.tnl li{display:grid;grid-template-columns:86px 130px 200px minmax(0,1fr);gap:4px 10px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line);font-size:13.5px}.tnl li:first-child{border-top:0}.tnl li>span:nth-child(2){color:var(--mute)}.tnl .lk{padding:0}
-@media(max-width:819px){.tng{grid-template-columns:1fr}.tnv{flex-wrap:wrap;gap:4px 8px}.tnv b{flex:1 1 40%}.tnl li{grid-template-columns:auto 1fr}.tnl li>span:nth-child(n+3){grid-column:1/-1}}
+.nx{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}#nextbar{margin:0 0 10px;padding:8px 10px}.newb,.mix.newb{background:light-dark(#e7e4fb,#2e2a52)}.newb .bs{font-weight:700}
+.tnl li>.mv{grid-column:3/-1;max-width:620px;overflow-x:auto}.mv .cmp th,.mv .cmp td{height:28px;font-size:13px}.mv .cmp thead th{height:28px}.mv .cmp thead th:first-child{width:104px;white-space:nowrap}.mv .cmp thead th:last-child:not(:nth-child(-n+3)){width:auto}
+@media(max-width:819px){.tng{grid-template-columns:1fr}.tnv{flex-wrap:wrap;gap:4px 8px}.tnv b{flex:1 1 40%}.tnl li{grid-template-columns:auto 1fr}.tnl li>span:nth-child(n+3),.tnl li>.mv{grid-column:1/-1}}
 </style>
 </head>
 <body>
 <header class="bar">
   <h1>加速器 QA</h1>
   <nav aria-label="頁面">
-    <a href="#home">首頁</a><i>月報</i><a href="#l1">L1 月報</a><a href="#l2">L2 月報</a><a href="ct.html#CTM">CT 月保</a><a href="ct.html#BM">Brachy 月保</a><i>年度</i><a href="#l1y">L1 年度</a><a href="ct.html#CTY">CT 年保</a><a href="ct.html#BY">Brachy 年保</a><i>維修後</i><a href="#l1r">L1 檢測</a><a href="#l2r">L2 檢測</a><i>其他</i><a href="#pointdose">Point dose</a><a href="#dose">劑量依據</a><a href="#calibration">校正與設定</a>
+    <a href="#home">首頁</a><i>月報</i><a href="#l1">L1 月報</a><a href="#l2">L2 月報</a><a href="ct.html#CTM">CT 月保</a><a href="ct.html#BM">Brachy 月保</a><i>年度</i><a href="#l1y">L1 年度</a><a href="#l2y">L2 年度</a><a href="ct.html#CTY">CT 年保</a><a href="ct.html#BY">Brachy 年保</a><i>維修後</i><a href="#l1r">L1 檢測</a><a href="#l2r">L2 檢測</a><i>其他</i><a href="#pointdose">Point dose</a><a href="#dose">劑量依據</a><a href="#calibration">校正與設定</a>
   </nav>
   <p id="sync" role="status">連線中…</p>
   <a class="gear" href="#calibration">設定</a>
@@ -321,6 +323,7 @@ tr.pt{background:light-dark(#eef5fd,#15243a)}tr.el{background:light-dark(#fdf2e3
       <ul id="files"></ul><div id="fmsg"></div>
     </div>
     <p class="tip" id="pullmsg"></p>
+    <div class="warn nx" id="nextbar" hidden></div>
     <div id="steps" role="tablist" aria-label="分頁"></div>
     <div id="form"></div>
     <p class="key"><span><b style="color:var(--hand)">藍字</b>手動輸入</span><span><b style="color:var(--par)">綠字</b>參數，按一下可以改</span><span><b>黑字</b>自動計算</span></p>
@@ -340,22 +343,25 @@ tr.pt{background:light-dark(#eef5fd,#15243a)}tr.el{background:light-dark(#fdf2e3
 
 <script src="lib/supabase.js?v=4"></script>
 <script src="js/cloud.js?v=4"></script>
-<script src="js/calc.js?v=4"></script>
-<script src="js/tune.js?v=1"></script>
-<script src="js/l2.js?v=5"></script>
-<script src="js/l1.js?v=5"></script>
+<script src="js/calc.js?v=5"></script>
+<script src="js/tune.js?v=3"></script>
+<script src="js/l2.js?v=6"></script>
+<script src="js/l1.js?v=6"></script>
 <script src="js/l1y.js?v=5"></script>
+<script src="js/l2y.js?v=1"></script>
 <script src="js/pd.js?v=4"></script>
 <script src="js/mcc.js?v=4"></script>
-<script src="js/tank.js?v=4"></script>
-<script src="js/repair.js?v=4"></script>
+<script src="js/tank.js?v=5"></script>
+<script src="js/repair.js?v=5"></script>
 <script src="js/forms.js?v=4"></script>
+<script src="js/l2yform.js?v=1"></script>
 <script src="js/readpdf.js?v=4"></script>
-<script src="js/pdfout.js?v=4"></script>
+<script src="js/pdfout.js?v=6"></script>
 <script src="js/ctdef.js?v=4"></script>
 <script src="js/ctread.js?v=4"></script>
 <script src="js/excel.js?v=4"></script>
 <script src="js/store.js?v=4"></script>
-<script src="js/app.js?v=12"></script>
+<script src="js/l2yview.js?v=2"></script>
+<script src="js/app.js?v=15"></script>
 </body>
 </html>

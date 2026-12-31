@@ -49,10 +49,10 @@
   const isE = s => /E$/.test(s.e), at = (s, x) => lerp(s.p, x);
   const sid = s => s.w / 10 * 1000 / (s.ssd * 10 + s.depth);        // 換算回 SSD 100 cm 處的照野寬度，cm
 
-  /* 看一條量測有沒有問題。ctx = { ref: 6E、9E 的 R80 基準深度, tk: 已經確認過的, all: 全部量測 }
+  /* 看一條量測有沒有問題。ctx = { m: 'L1' 或 'L2', ref: 6E、9E 的 R80 基準深度, tk: 已經確認過的, all: 全部量測 }
      回傳 { l: 提醒, use: 能不能填進表單, sh: 要補的 shift, note } */
   function check(s, ctx) {
-    const l = [], tk = (ctx.tk || {})[s.id] || {}, add = (lv, code, t, x) => l.push({ lv, code, t, done: lv === 'yel' && !!(tk.ok || {})[code], ...x });
+    const l = [], tk = (ctx.tk || {})[s.id] || {}, L2 = ctx.m === 'L2', add = (lv, code, t, x) => l.push({ lv, code, t, done: lv === 'yel' && !!(tk.ok || {})[code], ...x });
     let use = true, sh = 0, note = '';
     if (s.type === 'PDD' && isE(s)) {
       if (!s.fixed) {
@@ -65,13 +65,15 @@
         else { add('yel', 'shift', ok(d) && Math.abs(d + SHIFT) <= .6 ? `R80 比基準深 ${fix(d, 2)} mm，很像還沒 shift −1.2 mm` : ok(d) ? `R80 跟基準差 ${sgn(d, 2)} mm，請確認有沒有 shift −1.2 mm` : '沒有 R80 基準可以比，請確認有沒有 shift −1.2 mm', { pick: true }); use = false; }
       }
       if (s.cone !== null && s.cone !== s.fx) add('yel', 'cone', `照野寫 ${s.fy}×${s.fx}，電子錐是 ${s.cone}×${s.cone}`);
-      if ((s.cone === null ? s.fx : s.cone) !== 15) { add('yel', 'fs', '年度表單用的是 15×15，這一條不會填進表單'); use = false; }
+      if (L2 && (s.fx !== 10 || s.fy !== 10)) { add('yel', 'fs', `照野是 ${s.fy}×${s.fx}，年度表單用的是 10×10，這一條不會填進表單`); use = false; }
+      if (!L2 && (s.cone === null ? s.fx : s.cone) !== 15) { add('yel', 'fs', '年度表單用的是 15×15，這一條不會填進表單'); use = false; }
     }
     if (s.type === 'PDD' && !isE(s)) {
       if (s.fixed) add('yel', 'fixed', `光子的檔案做過修正（${s.fixed.replace(/;$/, '')}）`);
       if (s.fx !== 10 || s.fy !== 10) { add('yel', 'fs', `照野是 ${s.fy}×${s.fx}，年度表單用的是 10×10，這一條不會填進表單`); use = false; }
       if (!ok(s.d100)) { add('yel', 'short', '量測範圍不到 100 mm，算不出 D100'); use = false; }
     }
+    if (L2 && s.type === 'PDD' && !isE(s) && !s.epom && s.p[0][0] >= 0) add('yel', 'pshift', 'L2 光子要先 shift，檔案裡看不到 shift 的紀錄，請確認是不是已經 shift');
     if (s.epom && !isE(s)) add('yel', 'epom', `檔案裡記錄 shift ${s.epom} mm`);
     if (s.type !== 'PDD') {
       const set = s.type === 'X' ? s.fx : s.fy, w = sid(s), lim = /FFF$/.test(s.e) ? set * .1 : .5; use = false;
@@ -81,7 +83,7 @@
       if (s.cone !== null && s.cone !== s.fx) add('yel', 'cone', `照野寫 ${s.fy}×${s.fx}，電子錐是 ${s.cone}×${s.cone}`);
     }
     if (s.ssd !== 100) add('yel', 'ssd', `SSD 是 ${s.ssd} cm，不是 100 cm`);
-    if (/L2|synergy/i.test(s.dev)) add('yel', 'dev', `檔案裡的機器是 ${s.dev}`);
+    if (L2 ? /L1|edge/i.test(s.dev) : /L2|synergy/i.test(s.dev)) add('yel', 'dev', `檔案裡的機器是 ${s.dev}`);
     return { l, use, sh, note };
   }
   const open = r => r.l.filter(x => !x.done);
