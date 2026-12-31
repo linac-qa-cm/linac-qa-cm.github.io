@@ -36,6 +36,11 @@
   E.forEach(e => FLAT.forEach(([k, t]) => { BASE[k + '_' + e] = [`A2-7 ${e} ${t} 參考值`, 2]; }));
   VK.forEach(k => { BASE['v_' + k] = [`A2-17 G${k.slice(0, -2)} ${k.slice(-2)} 參考速度 (cm/sec)`, 3]; });
 
+  /* 2026 年的舊月報：當時 PDF 印的 Ngas，照那個數字算，結果才會跟交出去的一樣。
+     只認這幾份，而且游離腔沒改過；其他月報（包括新的）都由校正紀錄的 NK 換算。 */
+  const PRINTED = Object.fromEntries([['01', 4.730], ['02', 4.730], ['03', 4.730], ['04', 4.730], ['05', 4.748], ['06', 4.748], ['07', 4.748], ['08', 4.748], ['09', 4.748], ['10', 4.743, '1139'], ['11', 4.748], ['12', 4.748]].map(([m, v, sn]) => ['L2-2026' + m, { v, sn: sn || '10897', ym: '2026-' + m }]));
+  const printed = rep => { const p = PRINTED[rep.id]; return p && p.sn === rep.chamber && String(rep.date).slice(0, 7) === p.ym ? p.v : NaN; };
+
   function blank(id, date) {
     const three = () => ['', '', ''], four = () => ['', '', '', ''], two = () => ['', ''];
     const by = (ks, f) => Object.fromEntries(ks.map(k => [k, f()]));
@@ -91,13 +96,13 @@
 
     /* A2-1 / A2-4 輸出劑量 */
     const me = C.pick(ctx.cals, rep.meter, 'pelec', rep.date), ck = C.pick(ctx.cals, rep.chamber, 'nk', rep.date);
-    const pe = me ? num(me.v) : NaN, ng = ck ? rnd(C.ngas(num(ck.v), num(ck.aion)), 3) : NaN;
+    const own = printed(rep), pe = me ? num(me.v) : NaN, ng = ok(own) ? own : ck ? rnd(C.ngas(num(ck.v), num(ck.aion)), 3) : NaN;
     const T = num(rep.T), P = C.mmHg(rep.P, rep.Pu), c = C.ctp(T, P);
-    info.meter = me; info.chamber = ck;
+    info.meter = me; info.chamber = ok(own) ? { ...ck, q: 'nk', v: own, sn: rep.chamber, date: '當時報告用的' } : ck;
     o.pelec = fix(pe, 4); o.ngas = fix(ng, 3); o.ctp = fix(c, 4);
     o.T = ok(T) ? String(T) : ''; o.P = ok(P) ? String(rnd(P, 2)) : '';
     if (rep.meter && !me) tip.meter = '這個檢查日期之前沒有這台靜電計的校正紀錄';
-    if (rep.chamber && !ck) tip.chamber = '這個檢查日期之前沒有這支游離腔的 NK 校正紀錄';
+    if (rep.chamber && !ck && !ok(own)) tip.chamber = '這個檢查日期之前沒有這支游離腔的 NK 校正紀錄';
     if (ok(T) && (T < 10 || T > 35)) tip.T = '溫度不太對，請確認';
     if (ok(P) && (P < 700 || P > 800)) tip.P = '氣壓不太對，請確認單位';
     const a = {};

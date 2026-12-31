@@ -864,7 +864,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
   }
 
   /* ================= 校正與設定 ================= */
-  const QN = { ndw: `${ND}（L1 用）`, nk: `${NK}（L2 用）`, pelec: PEL };
+  const QN = { ndw: `${ND}（L1 用）`, nk: `${NG}（L2 用）`, pelec: PEL };
   // 儀器兩年送校一次：用現在這幾種係數裡最早的那天往後算；只有快到的才變色
   const due = d => `${+d.slice(0, 4) + 2}${d.slice(4)}`;
   function nextCal(l) {
@@ -874,7 +874,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
   function drawCal() {
     const c = cals().sort((a, b) => (a.kind + a.sn + a.q < b.kind + b.sn + b.q ? -1 : a.kind + a.sn + a.q > b.kind + b.sn + b.q ? 1 : a.date < b.date ? 1 : -1));
     const cur = x => Calc.pick(c, x.sn, x.q, today()) === x, live = x => cur(x) && today() < due(x.date), row = x => { const now = live(x);
-      return `<tr class="${now ? 'cnow' : 'cold'}"><td class="w">${x.kind === 'meter' ? '靜電計' : '游離腔'}</td><td>${esc(nick(x.sn))}${esc(x.model)} ${esc(x.sn)}</td><td>${QN[x.q]}</td><td>${esc(ymd(x.date))}</td><td><b>${esc(fix(num(x.v), x.q === 'pelec' ? 4 : 3))}</b></td><td class="w">${x.q === 'nk' ? `${AI} ${esc(x.aion)}，${NG} <b>${fix(Calc.ngas(num(x.v), num(x.aion)), 3)}</b>` : x.q === 'pelec' ? esc([x.rng, x.other].filter(Boolean).join('；')) : ''}</td><td class="w">${esc(x.report || '')}</td><td class="w"><button class="del" type="button" data-delcal="${esc(x.id)}">刪除</button></td></tr>`; };
+      return `<tr class="${now ? 'cnow' : 'cold'}"><td class="w">${x.kind === 'meter' ? '靜電計' : '游離腔'}</td><td>${esc(nick(x.sn))}${esc(x.model)} ${esc(x.sn)}</td><td>${QN[x.q]}</td><td>${esc(ymd(x.date))}</td><td><b>${esc(x.q === 'nk' ? fix(Calc.ngas(num(x.v), num(x.aion)), 3) : fix(num(x.v), x.q === 'pelec' ? 4 : 3))}</b></td><td class="w">${x.q === 'nk' ? `${NK} ${esc(fix(num(x.v), 3))}，${AI} ${esc(x.aion)}` : x.q === 'pelec' ? esc([x.rng, x.other].filter(Boolean).join('；')) : ''}</td><td class="w">${esc(x.report || '')}</td><td class="w"><button class="del" type="button" data-delcal="${esc(x.id)}">刪除</button></td></tr>`; };
     const inst = [...new Map(c.map(x => [x.sn, x])).values()].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'meter' ? -1 : 1));
     const log = [];
     [['L1', BASES.L1], ['L2', BASES.L2], ['L1Y', BASES.L1Y], ['L2Y', BASES.L2Y]].forEach(([d, B]) => Object.keys(B).forEach(k => ((Store.d.base[d] || {})[k] || []).forEach(x => { if (x.at) log.push({ ...x, n: B[k][0] }); })));
@@ -892,6 +892,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
 
   /* ================= 使用說明：首頁右上角 ================= */
   const HELP = [['每月例行', '填<b>月報</b>，出 PDF。在「歷次」看每個月的變化。'],
+    ['輪值', '月報按「完成存檔」就會自動打勾，備份做好自己勾。要換班：按<b>整年</b>，再按<b>換班</b>點兩個名字對調；直接點一個名字可以換成別人。'],
     ['架了水箱', '架了水箱做校驗，不管有沒有調機，<b>一律重測 2D array</b>，填當天的月報。'],
     ['年度校驗', '<b>1.</b> 水箱量完填<b>年度</b>，有調機就勾能量，按「完成存檔」。<br><b>2.</b> 撤掉水箱，重測全部能量的 2D array，按「下一步」填當天的<b>月報</b>。兩份都出 PDF。'],
     ['換基準', '月報「平坦對稱」頁最下面的<b>設為新基準</b>：年度有調的能量會先勾好，當天就用新的；沒勾的照原本的比。D100、R80 在年度換。'],
@@ -1046,27 +1047,86 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
     if (isFix(r.m)) { const n = nbCount(r), w = [n && `換了 ${n} 個基準`, r.why].filter(Boolean).join('，'); return { pct: r.fin ? 100 : 50, cls: v.total === 'fail' ? 'fail' : r.fin ? 'pass' : '', t: `${r.fin ? '已完成' : '暫存'}${v.total === 'fail' ? '，有項目超出' : ''}${w ? '，' + w : ''}` }; }
     if (r.fin) return { pct: 100, cls: v.total === 'fail' ? 'fail' : 'pass', t: v.total === 'fail' ? '有項目不合格' : `已完成${v.left ? `，有 ${v.left} 格沒填` : ''}${r.done ? '，已出 PDF' : ''}${lack2D(r) ? '，還差 2D array' : ''}` };
     if (r.draft) return { pct: Math.min(95, Math.round(Math.max(0, 1 - v.left / all) * 100)), cls: v.total === 'fail' ? 'fail' : '', t: v.total === 'fail' ? '暫存，有項目不合格' : v.left ? `暫存，還有 ${v.left} 格` : '填完了，還沒完成存檔' };
-    return { pct: Math.round(Math.max(0, 1 - v.left / all) * 100), cls: v.total, t: v.total === 'fail' ? '有項目不合格' : v.left ? `還有 ${v.left} 格` : r.done ? '合格，已出 PDF' : '填完了，還沒出 PDF' };
+    return { pct: Math.round(Math.max(0, 1 - v.left / all) * 100), cls: v.total, t: v.total === 'fail' ? '有項目不合格' : v.left ? `還有 ${v.left} 格` : r.done ? '合格，已出 PDF' : fin(r) ? '已完成' : '填完了，還沒完成存檔' };
   }
   /* 年保什麼時候做：預設是上次再加一年，可以自己改 */
   const moN = s => { const [y, m] = s.split('-').map(Number); return y * 12 + m - 1; }, addM = (s, n) => { const t = moN(s) + n; return `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, '0')}`; }, ymT = s => `${s.slice(0, 4)} 年 ${+s.slice(5)} 月`;
   function plans() {
     const P = Store.d.conf.plan || {}, now = today().slice(0, 7);
     return Object.keys(YR).map(m => {
-      const l = every().filter(r => r.m === m).map(r => [r, state(r)]), last = (l.find(x => x[1].pct === 100) || [])[0], open = l.find(x => x[1].pct < 100 && (!last || x[0].date > last.date));
+      const l = every().filter(r => r.m === m).map(r => [r, state(r)]), last = (l.find(x => fin(x[0])) || [])[0], open = l.find(x => !fin(x[0]) && (!last || x[0].date > last.date));
       const lm = last ? last.date.slice(0, 7) : '', due = P[m] && P[m] > lm ? P[m] : lm ? addM(lm, 12) : '', g = due ? moN(due) - moN(now) : NaN;
       return { m, last, open: open && open[0], ot: open && open[1].t, due, hot: g <= 2, t: !due ? '還沒設定' : g < 0 ? `過了 ${-g} 個月` : g === 0 ? '這個月要做' : `還有 ${g} 個月` };
     });
   }
+  /* ---------- 輪值：名字都在雲端，規則在 rota.js ---------- */
+  const ROLEOF = { L1: 'L1', L2: 'L2', CTM: 'B', BM: 'B' }, YRK = { L1Y: 'L1Y', L2Y: 'L2Y', CTY: 'CB', BY: 'CB' }, YN = { L2Y: 'L2', L1Y: 'L1', BY: '近接', CTY: 'CT Sim' };
+  // 做完了沒：按過完成存檔的；整理進來的舊報告（編號是日期）和以前出過 PDF 的也算
+  const fin = r => !!(r.ext || r.fin || (!r.draft && (r.old || r.done || (CT[r.m] && r.left === 0) || /-20\d{4}(\d\d)?$/.test(r.id)))), isMe = n => { const a = ((window.Cloud && Cloud.me && Cloud.me.name) || '').replace(/\s/g, ''); return !!a && !!n && (a === n || a.endsWith(Rota.short(n))); };
+  const who = n => `<span class="${isMe(n) ? 'me' : 'nme'}">${esc(Rota.short(n))}</span>`, SW = '<small class="sw">換</small>', TK = '<b class="tk1" role="img" aria-label="完成">✓</b>';
+  const conf = l => l.forEach(([k, v]) => (v ? Store.put('conf', k, v) : Store.del('conf', k)));
+  let ry = 0, rsw = null, rmsg = null;          // ry 是整年表看哪一年；rsw 是換班中先點的那一格（'' 是還沒點）；rmsg 是剛換好的那兩格
+  function didIt(ym, role) {                   // 月報完成存檔就算做完；近接、CT、備份三樣都要
+    const b = Store.d.conf['rota-' + ym.slice(0, 4)], has = m => every().some(r => r.m === m && (r.date || '').slice(0, 7) === ym && fin(r));
+    return !!(b && b.pd >= +ym.slice(5)) || (role === 'B' ? has('CTM') && has('BM') && !!Store.d.conf['rbk-' + ym] : has(role));
+  }
+  const bkOk = ym => { const b = Store.d.conf['rota-' + ym.slice(0, 4)]; return !!Store.d.conf['rbk-' + ym] || !!(b && b.pd >= +ym.slice(5)); };
+  const toOk = now => { const y = +now.slice(0, 4), l = [y, ...(+now.slice(5, 7) === 12 ? [y + 1] : [])]; return l.find(n => { const b = Rota.year(Store.d.conf, n); return b && !b.ok; }); };   // 12 月要看過明年的
+  function rotaCard(ym) {
+    if (!Rota.year(Store.d.conf, +ym.slice(0, 4))) return ''; const l = [0, 1, 2].map(i => Rota.add(ym, i)), n = toOk(ym), b = Rota.back(ym).replace('-', '/');
+    const td = (m, r) => { const c = Rota.at(Store.d.conf, m, r); return `<td>${c ? `${who(c.n)}${c.n === c.was ? '' : SW}${didIt(m, r) ? TK : ''}` : ''}</td>`; };
+    return `<section class="pan rota"><h2><b>輪值</b><button class="btn sm" type="button" data-rota="${ym.slice(0, 4)}">整年</button></h2><table><colgroup><col class="r0"><col><col><col class="r3"></colgroup><thead><tr><th></th><th>L1</th><th>L2</th><th>近接、CT、備份</th></tr></thead><tbody>${l.map((m, i) => `<tr${i ? '' : ' class="now"'}><th scope="row">${+m.slice(5)} 月</th>${['L1', 'L2', 'B'].map(r => td(m, r)).join('')}</tr>`).join('')}</tbody></table>
+      <p class="rfoot"><label><input type="checkbox" data-rbk="${ym}"${bkOk(ym) ? ' checked' : ''}>${b} 的資料備份好了</label>${n ? `<span class="rnew">${n} 年輪值排好了，看過再確定<button class="btn sm" type="button" data-rota="${n}">去看</button></span>` : ''}</p></section>`;
+  }
+  function drawRota() {
+    const C = Store.d.conf, now = today().slice(0, 7), saved = Object.keys(C).filter(k => /^rota-\d{4}$/.test(k)).map(k => +k.slice(5)).sort(), top = saved[saved.length - 1], ys = !top ? [] : top <= +now.slice(0, 4) && (now.slice(5) >= '11' || top < +now.slice(0, 4)) ? [...saved, top + 1] : saved;
+    if (!ys.length) { $('#v-rota').innerHTML = '<section class="pan"><p>還沒有輪值表。</p></section>'; return; }
+    if (!ys.includes(ry)) ry = ys.includes(+now.slice(0, 4)) ? +now.slice(0, 4) : ys[ys.length - 1];
+    const b = Rota.year(C, ry), Y = plans(), ym = i => `${ry}-${String(i + 1).padStart(2, '0')}`, on = rsw !== null;
+    const nm = k => { const [m, r] = k.split('.'), c = Rota.at(C, m, r), g = rmsg && rmsg.includes(k); return `<td class="${g ? 'got' : ''}"><button type="button" class="rn${rsw === k ? ' pick' : ''}" data-rn="${k}" aria-label="${Rota.cell(k).t}，${esc(c.n)}">${who(c.n)}${c.n === c.was ? '' : SW}</button><span class="ph">${didIt(m, r) ? TK : ''}</span></td>`; }, dn = (m, r) => `<td class="dk">${didIt(m, r) ? TK : ''}</td>`;
+    const yn = m => { const l = ['L2Y', 'L1Y', 'BY', 'CTY'].filter(k => { const f = every().filter(r => r.m === k && fin(r) && (r.date || '').slice(0, 4) === String(ry)); return f.length ? f.some(r => r.date.slice(0, 7) === m) : (Y.find(y => y.m === k) || {}).due === m; }).map(k => YN[k]); return l.length ? l.join('、') + ' 年校' : ''; };
+    const rows = b.m.map((_, i) => { const m = ym(i), k = Rota.back(m).replace('-', '/'); return `<tr class="${m === now ? 'now' : ''}"><th scope="row">${i + 1} 月</th>${nm(m + '.L2')}${dn(m, 'L2')}${nm(m + '.B')}<td class="bk"><label><input type="checkbox" data-rbk="${m}"${bkOk(m) ? ' checked' : ''}${b.pd >= i + 1 ? ' disabled' : ''} aria-label="${k} 的資料備份好了">${k}</label></td>${dn(m, 'B')}${nm(m + '.L1')}${dn(m, 'L1')}<td class="dk">${yn(m)}</td></tr>`; }).join('');
+    const notes = b.m.map((_, i) => [i + 1, yn(ym(i))]).filter(x => x[1]).map(([i, t]) => `${i} 月 ${t}`).join('，');
+    $('#v-rota').innerHTML = `<div class="row rh"><h2>輪值</h2><select data-ry aria-label="年度">${ys.map(y => `<option${y === ry ? ' selected' : ''} value="${y}">${y} 年</option>`).join('')}</select><span class="grow"></span><button class="btn${on ? ' hot' : ''}" type="button" id="rswap" aria-pressed="${on}">${on ? '不換了' : '換班'}</button><button class="btn" type="button" id="rprint">列印</button></div>
+      ${b.ok ? '' : `<div class="warn nx rok"><span>${ry} 年照順序排好了，年校整理也請看一下。要改就點名字。</span><button class="btn main sm" type="button" id="rok">確定</button></div>`}
+      ${on ? `<p class="warn rmsg" role="status">${rsw ? `選了 ${Rota.cell(rsw).t}，再點要對調的名字` : '點要對調的兩個名字，不同月份也可以'}</p>` : rmsg ? `<div class="warn nx rmsg" role="status"><span>對調好了，之後的輪值不變</span><button class="btn sm" type="button" id="rback">換回來</button></div>` : ''}
+      <section class="pan sheet${on ? ' picking' : ''}"><h1>${ry} 年計畫室年度工作分配表</h1><table class="rt"><colgroup><col class="a"><col class="b"><col class="c dk"><col class="b"><col class="d"><col class="c dk"><col class="b"><col class="c dk"><col class="e dk"></colgroup>
+      <thead><tr><th>月份</th><th>L2</th><th class="dk">完成</th><th colspan="2">近接 / CT Sim / 備份</th><th class="dk">完成</th><th>L1 Edge</th><th class="dk">完成</th><th class="dk">備註</th></tr></thead><tbody>${rows}</tbody></table>
+      <ol><li>Daily QA 覆核上個月的</li><li>紙本、電子檔歸檔</li><li>年校整理：${['L2Y', 'CB', 'L1Y'].map(k => `<span class="yr1">${Rota.YT[k]} <button type="button" class="rn" data-ryr="${k}">${who((b.yr || {})[k])}</button></span>`).join('、')}</li></ol>${notes ? `<p class="ph rnote">${notes}</p>` : ''}</section>`;
+  }
+  const folks = (...a) => [...new Set([...ppl('insps'), ...a, ...Object.values((Rota.year(Store.d.conf, ry) || { m: [{}] }).m[0])].filter(Boolean))];
+  function pickWho(t, p, cur, l, back, go) {   // 一個人一個按鈕，點了就換
+    const f = ask(`<h2>${t}</h2><p>${p}</p><div class="whos">${l.map(n => `<button type="button" class="btn${n === cur ? ' main' : ''}" value="${esc(n)}">${esc(Rota.short(n))}</button>`).join('')}</div><div class="row">${back ? '<button class="btn" type="button" data-back>換回來</button>' : ''}<button class="btn" type="button" data-no>取消</button></div>`, () => {});
+    f.querySelector('.whos').onclick = e => { const x = e.target.closest('button'); if (!x) return; dlg.close(); if (x.value !== cur) go(x.value); };
+    if (back) f.querySelector('[data-back]').onclick = () => { dlg.close(); back(); };
+  }
+  function rotaTap(k) {
+    const C = Store.d.conf, c = Rota.cell(k), a = Rota.at(C, c.ym, c.role);
+    if (rsw === null) return pickWho(c.t, `${a.n === a.was ? '這個月換成誰做？' : `原本是 ${esc(Rota.short(a.was))}。`}之後的輪值不變。`, a.n, folks(a.n, a.was), a.n === a.was ? null : () => { conf(Rota.undo(C, k)); rmsg = null; drawRota(); }, n => { conf([Rota.put1(C, k, n)]); rmsg = null; drawRota(); });
+    if (!rsw || rsw === k) { rsw = rsw === k ? '' : k; return drawRota(); }
+    const o = Rota.cell(rsw), z = Rota.at(C, o.ym, o.role); if (z.n === a.n) { alertBox('這兩格是同一個人', '請點另一個人的名字。'); return; }
+    conf(Rota.swap(C, rsw, k)); rmsg = [rsw, k]; rsw = null; drawRota();
+  }
+  const rotaDoc = x => { const { auto, ...b } = Rota.year(Store.d.conf, ry); Store.put('conf', b.id || 'rota-' + ry, { ...b, id: 'rota-' + ry, ...x }); drawRota(); };
+  function planAsk(m) {                        // 改年保的預計月份；改回預設就不用另外記
+    const y = plans().find(x => x.m === m), t = y.due || today().slice(0, 7), yy = +t.slice(0, 4), n0 = +today().slice(0, 4), a = [...new Set([yy, n0, n0 + 1, n0 + 2])].sort();
+    ask(`<h2>${YR[m]}預計哪個月做</h2><p>${y.last ? `上次是 ${ymd(y.last.date)}。` : ''}前兩個月開始，首頁最上面會提醒。</p><div class="flds"><label class="fd">年<select id="ply">${a.map(v => `<option${v === yy ? ' selected' : ''}>${v}</option>`).join('')}</select></label><label class="fd">月<select id="plm">${Array.from({ length: 12 }, (_, i) => `<option value="${String(i + 1).padStart(2, '0')}"${i + 1 === +t.slice(5) ? ' selected' : ''}>${i + 1} 月</option>`).join('')}</select></label></div><p class="bad" id="ple"></p>${acts('儲存')}`, () => {
+      const v = `${$('#ply').value}-${$('#plm').value}`, lm = y.last ? y.last.date.slice(0, 7) : '', p = { ...(Store.d.conf.plan || {}) };
+      if (lm && v <= lm) { $('#ple').textContent = '要比上次晚。'; return false; }
+      if (lm && v === addM(lm, 12)) delete p[m]; else p[m] = v; Store.put('conf', 'plan', p); drawHome();
+    });
+  }
   function drawHome() {
     const now = today(), R = every(), P = pdLoose(), Y = plans(), hot = Y.filter(y => y.hot);
-    const card = m => { const o = R.filter(r => r.m === m && r.date.slice(0, 7) === now.slice(0, 7))[0], s = o && state(o);
-      return `<button type="button" class="card" data-go="${m}" data-id="${o ? esc(o.id) : ''}"><b>${nameOf(m)}</b><span class="${s ? s.cls : ''}">${s ? s.t : '這個月還沒做'}</span><i class="pbar"><i style="width:${s ? s.pct : 0}%"></i></i><small>${o ? esc(ymd(o.date)) : ''}</small><em>${o ? (s.pct === 100 ? '打開' : '繼續填') : '開始'}</em></button>`; };
-    const yr = y => `<li><b>${YR[y.m]}</b><span class="ls">${y.last ? `上次 ${ymd(y.last.date)}` : '沒有紀錄'}</span><label>預計 <input type="month" data-plan="${y.m}" value="${y.due}" aria-label="${YR[y.m]} 預計月份"></label><span class="gp${y.hot ? ' hot' : ''}">${y.open ? y.ot : y.t}</span><button class="btn sm" type="button" data-go="${y.m}" data-id="${y.open ? esc(y.open.id) : 'new'}">${y.open ? '繼續填' : '開始'}</button></li>`;
+    const ym = now.slice(0, 7), card = m => {
+      const o = R.filter(r => r.m === m && r.date.slice(0, 7) === ym)[0], s = o && state(o), w = Rota.at(Store.d.conf, ym, ROLEOF[m]), l = isMo(m) && R.filter(r => r.m === m && !fin(r) && r.date && r.date.slice(0, 7) < ym).pop();
+      return `<div class="card"><p><b>${nameOf(m)}</b>${w ? who(w.n) : ''}</p><span class="${s ? s.cls : ''}">${s ? s.t : '這個月還沒做'}</span>${l ? `<button type="button" class="lk" data-go="${m}" data-id="${esc(l.id)}">${l.date.slice(0, 4) === ym.slice(0, 4) || moN(ym) - moN(l.date.slice(0, 7)) < 12 ? '' : l.date.slice(0, 4) + ' 年 '}${+l.date.slice(5, 7)} 月還沒完成，繼續填</button>` : ''}<button type="button" class="btn${o && fin(o) ? '' : ' main'}" data-go="${m}" data-id="${o ? esc(o.id) : ''}">${o ? (fin(o) ? '打開' : '繼續填') : '開始'}</button></div>`; };
+    const YL = y => { const b = Rota.year(Store.d.conf, +(y.due || now).slice(0, 4)), n = b && b.yr && b.yr[YRK[y.m]], a = y.open ? '繼續填' : y.hot ? '開始填' : '', id = y.open ? y.open.id : !y.hot && y.last && !y.last.ext ? y.last.id : 'new';
+      return `<li><button type="button" class="nm" data-go="${y.m}" data-id="${esc(id)}">${YR[y.m]}</button><span>${n ? `整理 ${who(n)}` : ''}</span><span>預計 <button type="button" class="pm" data-planm="${y.m}" aria-label="改 ${YR[y.m]} 的預計月份">${y.due ? y.due.replace('-', '.') : '還沒設定'}</button></span>${a ? `<button class="btn sm" type="button" data-go="${y.m}" data-id="${esc(id)}">${a}</button>` : Y.some(z => z.open || z.hot) ? '<i></i>' : ''}</li>`; };
     const L = R.filter(r => !flt || (CT[r.m] ? CT[r.m].grp : r.m.slice(0, 2)) === flt), li = r => { const s = state(r); return `<li><button type="button" data-go="${r.m}" data-id="${esc(r.id)}"><b>${esc(ymd(r.date) || '沒有日期')}</b><span>${nameOf(r.m, r)}</span><span class="${s.cls}">${s.t}</span></button>${r.pdf ? `<button type="button" class="btn sm" data-getpdf="${esc(r.id)}"${stale(r) ? ' title="這份 PDF 之後，報告有再改過"' : ''}>PDF${stale(r) ? '（舊）' : ''}</button>` : '<i></i>'}${r.ext ? `<button type="button" class="del" data-delext="${esc(r.id)}">刪除</button>` : ''}</li>`; };
     $('#v-home').innerHTML = `<div class="row mon"><h2>${now.slice(0, 4)} 年 ${+now.slice(5, 7)} 月</h2><button class="btn sm" id="help" type="button">使用說明</button></div>${hot.length ? `<p class="warn due">${hot.map(y => `<b>${YR[y.m]}</b> 預計 ${ymT(y.due)}，${y.t}`).join('　')}</p>` : ''}
-      ${R.filter(lack2D).map(y => `<p class="warn due nx"><span><b>${YR[y.m]}</b> ${esc(ymd(y.date))} 做完了，還差 2D array</span><button class="btn sm" type="button" data-next="${esc(y.id)}">填當天的月報</button></p>`).join('')}<div class="cards">${['L1', 'L2', 'CTM', 'BM'].map(card).join('')}</div>
-      <section class="pan"><h2><b>年度品保</b><small>預計月份可以改，前兩個月開始會在最上面提醒</small><button class="btn sm" id="ics" type="button">加到行事曆</button></h2><ul class="yrs">${Y.map(yr).join('')}</ul></section>
+      ${R.filter(lack2D).map(y => `<p class="warn due nx"><span><b>${YR[y.m]}</b> ${esc(ymd(y.date))} 做完了，還差 2D array</span><button class="btn sm" type="button" data-next="${esc(y.id)}">填當天的月報</button></p>`).join('')}${rotaCard(ym)}<div class="cards">${['L1', 'L2', 'CTM', 'BM'].map(card).join('')}</div>
+      <section class="pan"><h2><b>年度品保</b><button class="btn sm" id="ics" type="button">加到行事曆</button></h2><ul class="yrs${Y.some(y => y.open || y.hot) ? ' act' : ''}">${Y.map(YL).join('')}</ul></section>
       <div class="links"><button type="button" data-go="PD"><b>Point dose</b><span>${P ? '有一筆還沒存檔' : '存每次的結果，用病歷號查'}</span></button><button type="button" data-go="DOSE"><b>劑量依據</b><span>L1 TG-51、L2 TG-21 的係數怎麼來</span></button>${['L1R', 'L2R'].map(m => { const o = R.find(r => r.m === m && r.draft); return `<button type="button" data-go="${m}" data-id="${o ? esc(o.id) : 'new'}"><b>${NAME[m]}</b><span>${o ? `${ymd(o.date)} 有一份暫存，繼續填` : '機器修好後的檢測，可以重做基準'}</span></button>`; }).join('')}</div>
       <section class="pan"><h2><b>所有報告</b><button class="btn sm" id="put" type="button">放入做好的 PDF</button><button class="btn sm" id="xls" type="button"${R.length ? '' : ' disabled'}>匯出 Excel</button></h2><input id="putf" type="file" accept="application/pdf,.pdf" multiple hidden>
       <div class="chips" role="group" aria-label="篩選">${[['', '全部'], ['L1', 'L1'], ['L2', 'L2'], ['CT', 'CT'], ['Brachy', 'Brachy']].map(([k, t]) => `<button type="button" data-flt="${k}" aria-pressed="${k === flt}">${t}</button>`).join('')}</div>
@@ -1187,15 +1247,15 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
   /* ================= 換頁與事件 ================= */
   const mon = () => ['l1', 'l2', 'l1y', 'l2y', 'l1r', 'l2r'].includes(tab);
   function show(t) {
-    tab = ['l1', 'l2', 'l1y', 'l2y', 'l1r', 'l2r', 'pointdose', 'dose', 'calibration'].includes(t) ? t : 'home'; document.body.dataset.tab = mon() ? 'fill' : tab; scrollTo(0, 0);
-    $('#v-month').hidden = !mon(); ['home', 'pointdose', 'dose', 'calibration'].forEach(k => { $('#v-' + k).hidden = k !== tab; });
+    tab = ['l1', 'l2', 'l1y', 'l2y', 'l1r', 'l2r', 'pointdose', 'dose', 'calibration', 'rota'].includes(t) ? t : 'home'; document.body.dataset.tab = mon() ? 'fill' : tab; scrollTo(0, 0);
+    $('#v-month').hidden = !mon(); ['home', 'pointdose', 'dose', 'calibration', 'rota'].forEach(k => { $('#v-' + k).hidden = k !== tab; });
     $('#meta').classList.remove('open'); $('#who').setAttribute('aria-expanded', false); if (rep) saveNow(); const w = want; want = null;
     if (mon() && (w || rk !== tab.toUpperCase() || !rep)) {
       kindTo(tab.toUpperCase()); Store.ls.set('mk', rk);
       $('#v-month').dataset.m = mk; $('#v-month').dataset.fix = fx ? 1 : ''; $('#inspbox').innerHTML = isY(mk) ? '<input data-f="insp" id="m-insp" list="p-insp" autocomplete="off" aria-label="檢查人員">' : '<select data-f="insp" id="m-insp" aria-label="檢查人員"></select>'; more = false; $('#v-month').dataset.form = rk; panel(false); $('#file').accept = mk !== 'L2' ? '.pdf,.mcc' : 'application/pdf,.pdf';
       if (w) { openRep(w.id); if (w.set) { Object.assign(rep, w.set); load($('#v-month'), rep); paintMo(); listReps(); pullMonth(); } } else if (last[rk] && Store.d.reports[last[rk]]) openRep(last[rk]); else first();
     }
-    $$('.bar nav a').forEach(a => { if (a.hash === '#' + (tab === 'home' ? '' : tab) || (tab === 'home' && a.hash === '#home')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    $$('.bar nav a').forEach(a => { if (a.hash === '#' + (tab === 'home' ? '' : tab) || ((tab === 'home' || tab === 'rota') && a.hash === '#home')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     refresh();
   }
   function refresh() {
@@ -1205,6 +1265,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
     if (tab === 'pointdose') { if (!pd) newPd(); drawPd(); }
     if (tab === 'calibration') { drawCal(); drawAcct(); }
     if (tab === 'home') drawHome();
+    if (tab === 'rota') drawRota(); else { rsw = rmsg = null; }
     if (tab === 'dose') drawDose();
   }
 
@@ -1231,7 +1292,8 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
     if (x.dataset.tn) tuneTick(x.dataset.tn, x.checked);
     if (x.dataset.tw) { const t = Tune.open(rep, M.E); t.by = t.by.filter(n => n !== x.dataset.tw); if (x.checked) t.by.push(x.dataset.tw); touch(); }
     if (x.id === 'putf') { putPdf([...x.files]); x.value = ''; }
-    if (x.dataset.plan) { const p = { ...(Store.d.conf.plan || {}) }; if (x.value) p[x.dataset.plan] = x.value; else delete p[x.dataset.plan]; Store.put('conf', 'plan', p); drawHome(); }
+    if (x.dataset.rbk) { const k = 'rbk-' + x.dataset.rbk; conf([[k, x.checked ? { id: k, at: Date.now() } : null]]); refresh(); }
+    if ('ry' in x.dataset) { ry = +x.value; rmsg = null; drawRota(); }
     if (x.dataset.dz) { dz[x.dataset.dz] = x.value; drawDose(); }
     if (x.id === 'file') { take([...x.files], grpNow); x.value = ''; }
     if (x.dataset.sel) { rep.sel[x.dataset.sel] = x.checked ? 1 : 0; touch(); }
@@ -1278,6 +1340,14 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
     else if (q.go) goTo(q.go, q.id);
     else if ('flt' in q) { flt = q.flt; drawHome(); $(`[data-flt="${flt}"]`).focus(); }
     else if (q.getpdf) { const s = Store.d.reports[q.getpdf], t = x.textContent; x.disabled = true; x.textContent = '下載中…'; Cloud.files.getPdf(q.getpdf).then(b => give(s.pdf.name, b, 'application/pdf')).then(() => { x.textContent = t; x.disabled = false; }, e => { if (e && e.code === 'declined') { x.textContent = t; x.disabled = false; return; } x.textContent = '再按一次'; x.disabled = false; }); }
+    else if (q.rota) { ry = +q.rota; rsw = rmsg = null; location.hash = 'rota'; }
+    else if (q.rn) rotaTap(q.rn);
+    else if (q.ryr) { const b = Rota.year(Store.d.conf, ry), n = (b.yr || {})[q.ryr]; pickWho(`${ry} 年 ${Rota.YT[q.ryr]} 年校整理`, '選到的人本來排別項的話，兩項會對調。', n, folks(n), null, v => rotaDoc({ yr: Rota.yrSet(b, q.ryr, v) })); }
+    else if (q.planm) planAsk(q.planm);
+    else if (x.id === 'rswap') { rsw = rsw === null ? '' : null; rmsg = null; drawRota(); }
+    else if (x.id === 'rback') { conf(Rota.swap(Store.d.conf, ...rmsg)); rmsg = null; drawRota(); }
+    else if (x.id === 'rok') rotaDoc({ ok: 1 });
+    else if (x.id === 'rprint') { rsw = rmsg = null; drawRota(); print(); }
     else if (x.id === 'put') $('#putf').click();
     else if (x.id === 'help') showHelp();
     else if (x.id === 'ics') ics();
@@ -1338,7 +1408,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
         const s = Store.d.reports[rep.id];
         if (!picked && !changed) { picked = Object.keys(Store.d.reports).length > 0; if (back()) openRep(h.rid); else first(); }
         else if (s && !changed && (s.at || 0) > (rep.at || 0)) { rep = merge(M.blank(rep.id, ''), s); if (mon()) { load($('#v-month'), rep); paintMo(); } }   // 另一台筆電改的
-        listReps(); if (tab === 'home') drawHome();
+        listReps(); if (tab === 'home') drawHome(); if (tab === 'rota') drawRota();
       } else if (!dlg.open || c === 'conf') { if (!(tab === 'calibration' && document.activeElement && document.activeElement.dataset.org)) refresh(); }
     }, m => { const bad = $('#sync2'); bad.hidden = !['slow', 'local', 'error'].includes(m); $('#sync').classList.toggle('bad', !bad.hidden); $('#sync').textContent = bad.textContent = { cloud: '已存到雲端', saving: '儲存中…', slow: '還連不上雲端，先存在這台電腦', local: '沒有連上雲端，只存在這台電腦', error: '雲端存檔失敗，先存在這台電腦' }[m] || '連線中…'; });
     if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { DL = d; }, () => {});
