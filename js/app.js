@@ -865,9 +865,15 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
 
   /* ================= 校正與設定 ================= */
   const QN = { ndw: `${ND}（L1 用）`, nk: `${NK}（L2 用）`, pelec: PEL };
+  // 儀器兩年送校一次：用現在這幾種係數裡最早的那天往後算；只有快到的才變色
+  const due = d => `${+d.slice(0, 4) + 2}${d.slice(4)}`;
+  function nextCal(l) {
+    if (!l.length) return ''; const d = due(l.map(x => x.date).sort()[0]), t = today(), m = ymd(d.slice(0, 7));
+    return t >= d ? `<small class="nxc">已過期 ${m}</small>` : t >= addM(d.slice(0, 7), -3) + d.slice(7) ? `<small class="nxc soon">快送校了，約 ${m}</small>` : `<small class="nxc">下次約 ${m}</small>`;
+  }
   function drawCal() {
     const c = cals().sort((a, b) => (a.kind + a.sn + a.q < b.kind + b.sn + b.q ? -1 : a.kind + a.sn + a.q > b.kind + b.sn + b.q ? 1 : a.date < b.date ? 1 : -1));
-    const live = x => Calc.pick(c, x.sn, x.q, today()) === x, row = x => { const now = live(x);
+    const cur = x => Calc.pick(c, x.sn, x.q, today()) === x, live = x => cur(x) && today() < due(x.date), row = x => { const now = live(x);
       return `<tr class="${now ? 'cnow' : 'cold'}"><td class="w">${x.kind === 'meter' ? '靜電計' : '游離腔'}</td><td>${esc(nick(x.sn))}${esc(x.model)} ${esc(x.sn)}</td><td>${QN[x.q]}</td><td>${esc(ymd(x.date))}</td><td><b>${esc(fix(num(x.v), x.q === 'pelec' ? 4 : 3))}</b></td><td class="w">${x.q === 'nk' ? `${AI} ${esc(x.aion)}，${NG} <b>${fix(Calc.ngas(num(x.v), num(x.aion)), 3)}</b>` : x.q === 'pelec' ? esc([x.rng, x.other].filter(Boolean).join('；')) : ''}</td><td class="w">${esc(x.report || '')}</td><td class="w"><button class="del" type="button" data-delcal="${esc(x.id)}">刪除</button></td></tr>`; };
     const inst = [...new Map(c.map(x => [x.sn, x])).values()].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'meter' ? -1 : 1));
     const log = [];
@@ -875,7 +881,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
     log.sort((a, b) => b.at - a.at);
     const o = org(), f = (k, t, x = '') => `<label class="fd">${t}<input data-org="${k}" id="org-${k}" autocomplete="off" ${x}></label>`;
     $('#v-calibration').innerHTML = `
-    ${c.length ? `<section class="pan"><h2><b>儀器送校</b><small>送校中的儀器選不到，用「新增校正」填入新報告後自動恢復</small></h2>${inst.map(x => { const w = out1(x.sn); return `<div class="line"><span>${esc(nick(x.sn))}<b>${esc(x.sn)}</b> <i>${x.kind === 'meter' ? '靜電計' : '游離腔'}</i>${w.length ? `<small class="away">送校中，等 ${w.map(q => ({ ndw: 'ND,W', nk: 'NK', pelec: '係數' })[q]).join('、')} 報告</small>` : ''}</span><button class="btn sm" type="button" data-away="${esc(x.sn)}">${w.length ? '取消送校' : '送校'}</button></div>`; }).join('')}</section>` : ''}
+    ${c.length ? `<section class="pan"><h2><b>儀器送校</b><small>送校中的儀器選不到，用「新增校正」填入新報告後自動恢復</small></h2>${inst.map(x => { const w = out1(x.sn); return `<div class="line"><span>${esc(nick(x.sn))}<b>${esc(x.sn)}</b> <i>${x.kind === 'meter' ? '靜電計' : '游離腔'}</i>${w.length ? `<small class="away">送校中，等 ${w.map(q => ({ ndw: 'ND,W', nk: 'NK', pelec: '係數' })[q]).join('、')} 報告</small>` : nextCal(c.filter(y => y.sn === x.sn && cur(y)))}</span><button class="btn sm" type="button" data-away="${esc(x.sn)}">${w.length ? '取消送校' : '送校'}</button></div>`; }).join('')}</section>` : ''}
     <section class="pan"><h2><b>校正紀錄</b><small>報告會用檢查日期當天或之前最近的一筆，舊報告不會跟著變</small><button class="btn main sm" id="addcal" type="button">新增校正</button></h2>
       ${c.length ? `<div class="scroll"><table class="plain calt"><colgroup><col class="w" style="width:76px"><col class="c1"><col class="c3"><col class="c4"><col class="c5"><col class="w"><col class="w" style="width:126px"><col class="w" style="width:62px"></colgroup><thead><tr><th class="w">種類</th><th>儀器</th><th>係數</th><th>校正日期</th><th>數值</th><th class="w">其他</th><th class="w">報告編號</th><th class="w"></th></tr></thead><tbody>${[...c.filter(live), ...c.filter(x => !live(x))].map(row).join('')}</tbody></table></div>` : '<p>還沒有校正紀錄。按「新增校正」把校正報告上的數字填進來，月報和 Point dose 才能計算。</p>'}</section>
     <section class="pan"><h2><b>基準值異動</b><small>按綠色數字修改，或在維修後檢測、年度品保設為新基準</small></h2>
