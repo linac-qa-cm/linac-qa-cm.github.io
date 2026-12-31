@@ -1189,9 +1189,10 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
       <div class="chips" role="group" aria-label="篩選">${[['', '全部'], ['L1', 'L1'], ['L2', 'L2'], ['CT', 'CT'], ['Brachy', 'Brachy']].map(([k, t]) => `<button type="button" data-flt="${k}" aria-pressed="${k === flt}">${t}</button>`).join('')}</div>
       ${L.length ? [...new Set(L.map(r => (r.date || '').slice(0, 4)))].map((y, i) => `<details class="yr"${i ? '' : ' open'}><summary><b>${y ? y + ' 年' : '沒有日期'}</b><small>${L.filter(r => (r.date || '').slice(0, 4) === y).length} 份</small></summary><ul class="reps">${L.filter(r => (r.date || '').slice(0, 4) === y).map(li).join('')}</ul></details>`).join('') : '<p>還沒有報告。</p>'}</section>`;
   }
-  function goTo(m, id, neu) {
+  function pullPdf(id, x) { const s = Store.d.reports[id], t = x.textContent; x.disabled = true; x.textContent = '下載中…'; Cloud.files.getPdf(id).then(b => give(s.pdf.name, b, 'application/pdf')).then(() => { x.textContent = t; x.disabled = false; }, e => { if (e && e.code === 'declined') { x.textContent = t; x.disabled = false; return; } x.textContent = '再按一次'; x.disabled = false; }); }
+  function goTo(m, id, neu, x) {
     const r = Store.d.reports[id], o = r || neu ? null : twin(m, today()); if (o) return askTwin(o, () => goTo(m, o.id), () => goTo(m, 'new', 1));
-    if (r && r.ext === undefined) told = ''; if (r && r.ext) { const b = $(`[data-getpdf="${id}"]`); if (b) b.click(); else alertBox('PDF 還沒上傳完', '請確認網路，等左下角顯示「已存到雲端」再試。'); return; }
+    if (r && r.ext === undefined) told = ''; if (r && r.ext) { const b = x && x.matches('.card .btn') ? x : $(`[data-getpdf="${id}"]`); if (r.pdf && b) pullPdf(id, b); else alertBox('PDF 還沒上傳完', '請確認網路，等左下角顯示「已存到雲端」再試。'); return; }
     if (CT[m]) { if (rep) saveNow(); location.href = `ct.html#${m}${id ? '/' + id : ''}`; return; }
     if (m !== 'PD' && m !== 'DOSE') want = { id: id && id !== 'new' ? id : undefined }; const h = { PD: 'pointdose', DOSE: 'dose' }[m] || m.toLowerCase();
     if (location.hash === '#' + h) show(h); else location.hash = h;
@@ -1397,9 +1398,9 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
     else if (x.id === 'pddel') pdKill(pd.id);
     else if (q.pdx) pdKill(q.pdx);
     else if ('kit' in q) { x.closest('.shut').classList.remove('shut'); $(`#${mk.toLowerCase()}-T`).focus(); }
-    else if (q.go) goTo(q.go, q.id);
+    else if (q.go) goTo(q.go, q.id, 0, x);
     else if ('flt' in q) { flt = q.flt; drawHome(); $(`[data-flt="${flt}"]`).focus(); }
-    else if (q.getpdf) { const s = Store.d.reports[q.getpdf], t = x.textContent; x.disabled = true; x.textContent = '下載中…'; Cloud.files.getPdf(q.getpdf).then(b => give(s.pdf.name, b, 'application/pdf')).then(() => { x.textContent = t; x.disabled = false; }, e => { if (e && e.code === 'declined') { x.textContent = t; x.disabled = false; return; } x.textContent = '再按一次'; x.disabled = false; }); }
+    else if (q.getpdf) pullPdf(q.getpdf, x);
     else if (q.rota) { ry = +q.rota; rsw = rmsg = null; location.hash = 'rota'; }
     else if (q.rn) rotaTap(q.rn);
     else if (q.ryr) { const b = Rota.year(Store.d.conf, ry), n = yrWho(b, q.ryr), e = ry + '-12'; pickWho(`${ry} 年 ${Rota.YT[q.ryr]} 年校整理`, '選到的人本來排別項的話，兩項會對調。', n, folks(e, n), null, v => rotaDoc({ yr: Rota.yrSet(b, q.ryr, Rota.seat(Store.d.conf, v, e)) })); }
@@ -1423,6 +1424,7 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
     else if (x.id === 'pvclose') $('#pv').close();
   });
   $('#v-month').addEventListener('focusin', e => { if (e.target.dataset.f) spot = e.target; });
+  document.addEventListener('touchstart', () => {}, { passive: true });      // iPhone 要有這個，按下去才會變色
   steps.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); turn(pg + d); $('#tab-' + pg).focus(); });
   // Enter 跳下一格：讀數表往下走，其他表往右走
   document.addEventListener('keydown', e => {
@@ -1464,15 +1466,19 @@ b.className = st; const w = { fail: '！', pass: '✓' }[st] || (n ? String(n) :
     const snap = () => ({ v: 1, rid: rep && rep.id, pd }); if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(snap);
     show(location.hash.slice(1));
     const back = () => rep && h.rid && Store.d.reports[h.rid] && Store.d.reports[h.rid].m === rk; let picked = !!back(); if (picked) openRep(h.rid);
+    // 首頁正按著的時候資料剛好更新，先不重畫，不然按下去的那一格會被換掉，等於沒按到
+    let held = 0, late = 0; const home = () => { if (held) late = 1; else drawHome(); }, off = () => { clearTimeout(held); held = setTimeout(() => { held = 0; if (late && tab === 'home') drawHome(); late = 0; }, 60); };
+    $('#v-home').addEventListener('pointerdown', () => { clearTimeout(held); held = setTimeout(off, 3000); }); ['pointerup', 'pointercancel'].forEach(k => addEventListener(k, () => { if (held) off(); }));
+    const again = () => { if (tab === 'home' && held) late = 1; else refresh(); };
     Store.start(c => {
-      if (c === 'pdose') { pdIn(); if (tab === 'home') drawHome(); return; }
-      if (!rep) { if (tab !== 'calibration' || !(document.activeElement && document.activeElement.dataset.org)) refresh(); return; }
+      if (c === 'pdose') { pdIn(); if (tab === 'home') home(); return; }
+      if (!rep) { if (tab !== 'calibration' || !(document.activeElement && document.activeElement.dataset.org)) again(); return; }
       if (c === 'reports') {
         const s = Store.d.reports[rep.id];
         if (!picked && !changed) { picked = Object.keys(Store.d.reports).length > 0; if (back()) openRep(h.rid); else first(); }
         else if (s && !changed && (s.at || 0) > (rep.at || 0)) { rep = merge(M.blank(rep.id, ''), s); if (mon()) { load($('#v-month'), rep); paintMo(); } }   // 另一台筆電改的
-        listReps(); if (tab === 'home') drawHome(); if (tab === 'rota') drawRota();
-      } else if (!dlg.open || c === 'conf') { if (!(tab === 'calibration' && document.activeElement && document.activeElement.dataset.org)) refresh(); }
+        listReps(); if (tab === 'home') home(); if (tab === 'rota') drawRota();
+      } else if (!dlg.open || c === 'conf') { if (!(tab === 'calibration' && document.activeElement && document.activeElement.dataset.org)) again(); }
     }, m => { const bad = $('#sync2'); bad.hidden = !['slow', 'local', 'error'].includes(m); $('#sync').classList.toggle('bad', !bad.hidden); $('#sync').textContent = bad.textContent = { cloud: '已存到雲端', saving: '儲存中…', slow: '還連不上雲端，先存在這台電腦', local: '沒有連上雲端，只存在這台電腦', error: '雲端存檔失敗，先存在這台電腦' }[m] || '連線中…'; });
     if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { DL = d; }, () => {});
   }

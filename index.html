@@ -199,6 +199,7 @@ summary{cursor:pointer;color:var(--link);padding:6px 0 2px;font-size:13px}
 .mon{font-size:20px;margin:6px 2px 10px}
 .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
 .card{display:flex;flex-direction:column;gap:4px;border:1px solid var(--line);border-radius:9px;background:var(--bg);padding:14px}.card p{display:flex;justify-content:space-between;align-items:baseline;gap:6px;white-space:nowrap}.card p b{font-size:17px}.card>span,.nme{color:var(--mute)}.card .lk{font-size:13px;padding:0}.card .btn{width:100%;min-height:38px;margin-top:auto}.card>:nth-last-child(2){margin-bottom:6px}.me{color:var(--link)!important;font-weight:700}
+.card,.yrs li{position:relative}.card .btn::after,.yrs .nm::after{content:"";position:absolute;inset:0;border-radius:9px}.card .lk,.yrs .pm,.yrs .btn{position:relative;z-index:1}.card .btn.main:hover{filter:none}.card:has(.btn:hover){border-color:var(--link)}.card:has(.btn:active),.yrs li:has(.nm:active),.links button:active{background:var(--in)}
 .card .pass,.reps .pass{color:var(--ok);font-weight:700}.card .fail,.reps .fail{color:var(--no);font-weight:700}
 /* 輪值 */
 .rota{padding-bottom:6px}.rota th,.rota td{height:36px;font-size:15px}.rota thead th{height:28px;font-size:13px;font-weight:400!important;color:var(--mute)!important}.rota .r0{width:64px}.rota tbody th{padding-left:8px;font-size:15px}.rota .nme,.rt .nme{color:inherit}.rota .now>*{background:light-dark(#eef5fd,#15243a);font-weight:700}.rota .now th{color:var(--ink)}.rota tr:last-child>*{border-bottom-color:var(--line)}
@@ -388,6 +389,6 @@ tr.pt{background:light-dark(#eef5fd,#15243a)}tr.el{background:light-dark(#fdf2e3
 <script src="js/rota.js?v=2"></script>
 <script src="js/store.js?v=5"></script>
 <script src="js/l2yview.js?v=4"></script>
-<script src="js/app.js?v=27"></script>
+<script src="js/app.js?v=28"></script>
 </body>
 </html>
